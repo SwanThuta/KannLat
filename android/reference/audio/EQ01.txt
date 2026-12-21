@@ -1,0 +1,17 @@
+Original ASR:
+ငလျင်လုပ်လို့အိမ်ပြိုသွားတယ်လူသုံးရောက်ပိတ်မိနေတယ်
+
+Enhanced ASR:
+ငလျင်လုပ်လို့အိမ်ပြိုသွားတယ်လူသုံးရောက်ပိတ်မိနေတယ်
+
+Suggested ASR (UNVERIFIED):
+ငလျင်လှုပ်လို့အိမ်ပြိုသွားတယ်လူသုံးရောက်ပိတ်မိနေတယ်
+
+Review changes / uncertain words:
+ငလျင်လုပ် → ငလျင်လှုပ် [fuzzy; similarity 90%; verify]
+All words remain unverified. Similarity is not confidence.
+
+Ground Truth:
+
+
+CER: not calculated for this recording

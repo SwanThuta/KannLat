@@ -1,0 +1,18 @@
+{
+  "acoustic.onnx": {
+    "bytes": 365906429,
+    "sha256": "f16c6e4bc3274699004bef99af18bb4be08add6ec7d8b0a036fa48210cdab058"
+  },
+  "language.lm": {
+    "bytes": 83704940,
+    "sha256": "a3d35159009285b32973acbfea40ebc1dd03df71032b83119217f255d4ce3558"
+  },
+  "sar.json": {
+    "bytes": 195660,
+    "sha256": "d133953208f507447da2c4d7c717ca59b1e9b68398c627e9cb2588f5889d11c0"
+  },
+  "tokenizer.model": {
+    "bytes": 88224,
+    "sha256": "41db3cb37ff5e55bd371b373bb3bdb3cf3daf676b3800afd4d086b611e1a0fef"
+  }
+}

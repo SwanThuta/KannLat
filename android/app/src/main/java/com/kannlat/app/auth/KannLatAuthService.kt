@@ -43,6 +43,9 @@ class KannLatAuthService(context: Context) {
     fun signInStaff(email: String, password: String): Task<AuthResult> =
         staffAuth.signInWithEmailAndPassword(email.trim(), password)
 
+    fun registerStaff(email: String, password: String): Task<AuthResult> =
+        staffAuth.createUserWithEmailAndPassword(email.trim(), password)
+
     fun signOutStaff() {
         staffAuth.signOut()
     }

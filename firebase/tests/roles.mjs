@@ -36,6 +36,20 @@ async function seed(path, data) {
   // The emulator's owner token bypasses rules for test fixtures only.
   assert.equal((await write(path, data, "owner")).status, 200, `seed ${path}`);
 }
+async function requestMembership(user, data) {
+  return fetch(`${docs}:commit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${user.token}` },
+    body: JSON.stringify({ writes: [{
+      update: {
+        name: `projects/demo-kannlat/databases/(default)/documents/rescueMembers/${user.uid}`,
+        fields: fields(data),
+      },
+      updateTransforms: [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }],
+      currentDocument: { exists: false },
+    }] }),
+  });
+}
 
 const anonymous = await signUp();
 const admin = await signUp(`admin-${run}@example.com`);
@@ -74,4 +88,20 @@ await seed("organizations/org-a", { name: "A", verificationStatus: "VERIFIED", i
 assert.equal((await read(`rescueMembers/${member.uid}`, orgAdmin.token)).status, 403);
 await seed(`admins/${admin.uid}`, { role: "PLATFORM_ADMIN", isActive: false });
 assert.equal((await read(`rescueMembers/${other.uid}`, admin.token)).status, 403);
+
+const applicantEmail = `applicant-${run}@example.com`;
+const applicant = await signUp(applicantEmail);
+const application = {
+  name: "Applicant", email: applicantEmail, organizationId: "org-b",
+  role: "RESCUE_MEMBER", verificationStatus: "PENDING", isActive: false,
+};
+assert.equal((await requestMembership(applicant, { ...application, role: "ORGANIZATION_ADMIN" })).status, 403);
+assert.equal((await requestMembership(applicant, { ...application, verificationStatus: "APPROVED" })).status, 403);
+assert.equal((await requestMembership(applicant, { ...application, isActive: true })).status, 403);
+assert.equal((await requestMembership(applicant, { ...application, email: "other@example.com" })).status, 403);
+assert.equal((await requestMembership(applicant, { ...application, organizationId: "org-a" })).status, 403);
+assert.equal((await requestMembership(applicant, { ...application, extra: "unexpected" })).status, 403);
+assert.equal((await requestMembership(applicant, application)).status, 200);
+assert.equal((await requestMembership(applicant, application)).status, 409);
+assert.equal((await write(`rescueMembers/${applicant.uid}`, { role: "ORGANIZATION_ADMIN" }, applicant.token)).status, 403);
 console.log("Role reads, organization isolation, suspension and privilege-escalation denials passed.");

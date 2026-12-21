@@ -31,6 +31,14 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 - Android debug build passed after pinning Firebase BoM 34.12.0 for Kotlin compatibility.
 - Role rules have not been deployed. Device session persistence and staff sign-in remain unverified.
 
+## Phase 2 staff onboarding
+
+- Added a Compose staff sign-in, account creation and pending membership request screen.
+- Added restricted self-creation of pending membership records for verified active organizations.
+- Local emulator tests cover valid requests and rejected role, status, email and organization changes.
+- Organization registration, approval, suspension and audit workflows remain pending. Initial organization and admin records still require trusted provisioning.
+- Android device testing and cloud rule deployment remain pending.
+
 ## Remaining phase work
 
 | Phase | Work | State |

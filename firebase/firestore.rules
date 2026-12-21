@@ -25,10 +25,28 @@ service cloud.firestore {
         get(/databases/$(database)/documents/organizations/$(get(memberPath()).data.organizationId)).data.verificationStatus == 'VERIFIED' &&
         get(/databases/$(database)/documents/organizations/$(get(memberPath()).data.organizationId)).data.isActive == true;
     }
+    function verifiedOrganization(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{1,128}$') &&
+        exists(/databases/$(database)/documents/organizations/$(id)) &&
+        get(/databases/$(database)/documents/organizations/$(id)).data.verificationStatus == 'VERIFIED' &&
+        get(/databases/$(database)/documents/organizations/$(id)).data.isActive == true;
+    }
+    function validMembershipRequest(uid) {
+      let data = request.resource.data;
+      return staffSignedIn() && request.auth.uid == uid &&
+        data.keys().hasOnly(['name', 'email', 'organizationId', 'role', 'verificationStatus', 'isActive', 'createdAt']) &&
+        data.keys().hasAll(['name', 'email', 'organizationId', 'role', 'verificationStatus', 'isActive', 'createdAt']) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.email is string && data.email == request.auth.token.email &&
+        data.role == 'RESCUE_MEMBER' && data.verificationStatus == 'PENDING' &&
+        data.isActive == false && data.createdAt == request.time &&
+        verifiedOrganization(data.organizationId);
+    }
     match /admins/{uid} {
       allow get: if staffSignedIn() && request.auth.uid == uid;
     }
     match /rescueMembers/{uid} {
+      allow create: if validMembershipRequest(uid);
       allow get: if staffSignedIn() && request.auth.uid == uid;
       allow read: if platformAdmin() ||
         (activeOrgAdmin() && resource.data.organizationId == get(memberPath()).data.organizationId);
@@ -37,8 +55,7 @@ service cloud.firestore {
       allow read: if platformAdmin() ||
         (staffSignedIn() && resource.data.verificationStatus == 'VERIFIED' && resource.data.isActive == true);
     }
-    // Role provisioning and all other writes stay closed in this milestone.
-    // Later milestones add narrowly scoped, tested permissions.
+    // All other writes, including role changes and approvals, remain closed.
     match /{document=**} {
       allow write: if false;
     }

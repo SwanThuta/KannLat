@@ -4,6 +4,7 @@ import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.Source
 
 enum class MemberRole { RESCUE_MEMBER, ORGANIZATION_ADMIN }
@@ -36,6 +37,30 @@ sealed class StaffAccess {
 /** Reads trusted role records using the staff session. Rules remain authoritative. */
 class RoleRepository(staffApp: FirebaseApp) {
     private val db = FirebaseFirestore.getInstance(staffApp)
+
+    fun listOrganizations(): Task<List<Organization>> = db.collection("organizations")
+        .whereEqualTo("verificationStatus", "VERIFIED")
+        .whereEqualTo("isActive", true)
+        .get(Source.SERVER)
+        .continueWith { result ->
+            result.result.documents.mapNotNull { doc ->
+                val name = doc.getString("name") ?: return@mapNotNull null
+                Organization(doc.id, name, OrganizationStatus.VERIFIED, true)
+            }.sortedBy { it.name }
+        }
+
+    fun requestMembership(uid: String, email: String, name: String, organizationId: String): Task<Void> {
+        val data = mapOf(
+            "name" to name.trim(),
+            "email" to email,
+            "organizationId" to organizationId,
+            "role" to "RESCUE_MEMBER",
+            "verificationStatus" to "PENDING",
+            "isActive" to false,
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        return db.collection("rescueMembers").document(uid).set(data)
+    }
 
     fun loadAccess(uid: String): Task<StaffAccess> =
         db.collection("admins").document(uid).get(Source.SERVER).onSuccessTask { admin ->

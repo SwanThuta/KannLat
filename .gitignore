@@ -15,4 +15,5 @@ dist/
 *service-account*.json
 *serviceAccount*.json
 firebase-debug.log*
+*-debug.log
 .firebase/

@@ -27,3 +27,5 @@ Install Git LFS before cloning or pulling. From the repository root run `git lfs
 ## Android integration
 
 See [android/README.md](android/README.md) for the existing demo's build and integration instructions. The full KannLat application and Firebase integration remain to be implemented.
+
+The Android application ID is now `com.kannlat.app`. See [web setup](web/README.md) and [Firebase setup](firebase/README.md) for the Phase 1 foundations and local emulator commands.

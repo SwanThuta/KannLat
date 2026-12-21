@@ -8,13 +8,24 @@
 - Desktop parity tests, reference files and third-party notices.
 - Project specification and architecture guidance.
 
-The bundled validation report describes desktop parity and Kotlin compilation checks. An Android APK and real-device transcription were not verified in that report.
+The bundled validation report describes desktop parity and Kotlin compilation checks. The Phase 1 debug APK now builds successfully. Real-device transcription remains unverified.
 
-## Pending
+## Phase 1 foundation progress
+
+- Android application ID is aligned with `com.kannlat.app`. The Google services plugin, client configuration, Firebase Auth and Firestore SDK dependencies are configured.
+- The team registered Android and web apps in `kannlat-dev`. Confirm the enabled authentication providers, database region and Firestore creation in the console.
+- A React and TypeScript portal shell and local Firebase emulator configuration are in place. The portal has no login or admin operations yet.
+- Phase 1 Firestore rules deny client access until the role rules are implemented and tested.
+- Verified the Android debug build with Firebase SDK dependencies and checked that both speech model files are inside the APK.
+- Verified the React TypeScript production build and Vite development server startup.
+- Verified local Auth and Firestore emulator startup, anonymous sign-in and denial of a client write with the Phase 1 rules.
+- Local emulator verification used JDK 25. The Android build warned that Python 3.11 was unavailable for bytecode compilation; the APK still built.
+
+## Remaining work
 
 | Phase | Work | State |
 | --- | --- | --- |
-| 1 | Confirm architecture, Firebase project settings and local setup | Structure documented; Firebase configuration pending |
+| 1 | Confirm architecture, Firebase project settings and local setup | Local foundation verified. Confirm cloud provider settings and Firestore region with the team. |
 | 2 | Authentication, onboarding, roles and Security Rules | Pending |
 | 3 | Compose public SOS UI, recording service abstraction and review | Pending |
 | 4 | Durable SOS upload, retry, status tracking and duplicate prevention | Pending |
@@ -25,8 +36,8 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 ## Known limitations
 
 - The existing demo is a test interface and has no Firebase delivery or rescue workflow.
-- Model assets total roughly 450 MiB. Android packaging, memory use, first-use storage, latency and transcription accuracy need physical-device validation.
+- Model assets total roughly 450 MiB before packaging. Memory use, first-use storage, latency and transcription accuracy need physical-device validation.
 - Anonymous accounts may be lost when app data is cleared. Session handling between public and rescue modes needs design and testing.
-- Firebase project configuration, trusted administrator provisioning and retention policy remain to be supplied or decided.
+- Cloud authentication and database settings require console confirmation. Trusted administrator provisioning and retention policy remain to be decided.
 
 Update this file after each phase with tests run, results and remaining issues.

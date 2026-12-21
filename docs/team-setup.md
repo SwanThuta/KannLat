@@ -15,7 +15,9 @@ The first build needs dependency downloads. The demo does not yet connect to Fir
 
 ## Web and Firebase
 
-The web portal and Firebase configuration are planned. Once configured, record the project-specific setup and emulator commands here. Use development projects for testing. Never share service account keys in Git or client code.
+Install Node.js 24, npm, the Firebase CLI and JDK 25 or newer for the current Firestore emulator. From `web/` run `npm ci`. From `firebase/` start the emulators with `firebase emulators:start --project demo-kannlat`. Then run `npm run dev` from `web/`.
+
+See [Firebase setup](../firebase/README.md) for the smoke test and cloud configuration. The portal defaults to local emulators. Use development projects for testing. Never share service account keys in Git or client code.
 
 ## Collaboration
 

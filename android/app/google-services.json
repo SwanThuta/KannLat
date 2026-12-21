@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "701421492640",
+    "project_id": "kannlat-dev",
+    "storage_bucket": "kannlat-dev.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:701421492640:android:361321dd2c99a94448ecc5",
+        "android_client_info": {
+          "package_name": "com.kannlat.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyADLLMPRsttNJjxVIJm3BqdIFxm7ZeWtg8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

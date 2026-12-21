@@ -1,0 +1,14 @@
+:root {
+  font-family: system-ui, "Noto Sans Myanmar", sans-serif;
+  color: #162b37;
+  background: #f1f5f6;
+}
+body { margin: 0; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 24px; }
+header { font-size: 1.1rem; font-weight: 750; letter-spacing: .12em; color: #146c68; }
+section { margin-top: 40px; padding: 32px; background: white; border: 1px solid #d6e2e4; border-radius: 16px; }
+h1 { margin: 8px 0; font-size: clamp(2rem, 5vw, 3rem); }
+p { line-height: 1.6; }
+.eyebrow { color: #146c68; font-weight: 650; }
+.status { display: inline-block; padding: 6px 12px; border-radius: 20px; background: #e2f3ef; }
+.note { color: #526771; }

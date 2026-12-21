@@ -1,10 +1,13 @@
-plugins { id("com.android.application") }
+plugins {
+    id("com.android.application")
+    id("com.google.gms.google-services")
+}
 
 android {
     namespace = "com.rescuelink.demo"
     compileSdk = 37
     defaultConfig {
-        applicationId = "com.rescuelink.demo"
+        applicationId = "com.kannlat.app"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
@@ -17,4 +20,9 @@ android {
     }
 }
 
-dependencies { implementation(project(":rescuelink-core")) }
+dependencies {
+    implementation(project(":rescuelink-core"))
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
+}

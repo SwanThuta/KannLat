@@ -1,6 +1,6 @@
 # KannLat platform admin portal
 
-This React and TypeScript foundation displays the portal setup state. Login and platform administration are planned for later phases.
+This React and TypeScript portal supports platform-admin sign-in and organization request review. Broader platform management remains planned.
 
 ## Local development
 

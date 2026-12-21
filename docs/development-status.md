@@ -39,6 +39,14 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 - Organization registration, approval, suspension and audit workflows remain pending. Initial organization and admin records still require trusted provisioning.
 - Android device testing and cloud rule deployment remain pending.
 
+## Phase 2 organization workflows
+
+- Added organization requests in Android and platform-admin sign-in and verification in the React portal.
+- Verification creates the organization and its first admin in one batch. Organization admins can review pending members in Android.
+- Rules require matching, immutable audit events for decisions. Emulator tests passed for approval, denied escalation and missing audit records.
+- Android debug and React builds passed. An opt-in Android emulator build is available.
+- Cloud deployment, real-device workflow testing, suspension and account management remain pending.
+
 ## Remaining phase work
 
 | Phase | Work | State |

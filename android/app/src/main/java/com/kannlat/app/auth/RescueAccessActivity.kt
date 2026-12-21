@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -30,7 +31,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 
-private enum class AccessPage { LOGIN, REGISTER, ENROLL, PENDING, APPROVED, DENIED, PLATFORM }
+private enum class AccessPage { LOGIN, REGISTER, ENROLL, ORGANIZATION, ORG_PENDING, PENDING, APPROVED, MEMBERS, DENIED, PLATFORM }
 
 /** Staff entry and membership requests. Rescue operations are added in a later phase. */
 class RescueAccessActivity : ComponentActivity() {
@@ -40,12 +41,16 @@ class RescueAccessActivity : ComponentActivity() {
     private var message by mutableStateOf<String?>(null)
     private var organizations by mutableStateOf<List<Organization>>(emptyList())
     private var approvedOrganization by mutableStateOf("")
+    private var managedOrganization by mutableStateOf("")
+    private var canManageMembers by mutableStateOf(false)
+    private var pendingMembers by mutableStateOf<List<PendingMember>>(emptyList())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         auth = KannLatAuthService(this)
         if (auth.staffUser != null) refreshAccess()
         setContent {
+            var reviewDecision by remember { mutableStateOf<Pair<PendingMember, Boolean>?>(null) }
             MaterialTheme {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -70,6 +75,20 @@ class RescueAccessActivity : ComponentActivity() {
                                 submitMembership(name, orgId)
                             }
                             TextButton(onClick = { refreshAccess() }, enabled = !busy) { Text("ပြန်စစ်ရန် / Refresh") }
+                            TextButton(onClick = { message = null; page = AccessPage.ORGANIZATION }, enabled = !busy) {
+                                Text("အဖွဲ့အစည်းအသစ် မှတ်ပုံတင်ရန် / Request a new organization")
+                            }
+                        }
+                        AccessPage.ORGANIZATION -> {
+                            OrganizationForm(!busy) { name, organization -> submitOrganization(name, organization) }
+                            TextButton(onClick = { page = AccessPage.ENROLL; message = null }, enabled = !busy) {
+                                Text("Back to membership")
+                            }
+                        }
+                        AccessPage.ORG_PENDING -> {
+                            Text("အဖွဲ့အစည်း အတည်ပြုချက် စောင့်ဆိုင်းနေပါသည်။")
+                            Text("Your organization request is awaiting platform review.")
+                            TextButton(onClick = { refreshAccess() }, enabled = !busy) { Text("Refresh") }
                         }
                         AccessPage.PENDING -> {
                             Text("အတည်ပြုချက် စောင့်ဆိုင်းနေပါသည်။")
@@ -79,7 +98,22 @@ class RescueAccessActivity : ComponentActivity() {
                         AccessPage.APPROVED -> {
                             Text("အတည်ပြုပြီးပါပြီ။ / Membership approved")
                             Text(approvedOrganization)
+                            if (canManageMembers) {
+                                Button(onClick = { showMembers() }, enabled = !busy) { Text("အဖွဲ့ဝင်များ စိစစ်ရန် / Review members") }
+                            }
                             Text("Rescue operations will be available in a later update.")
+                        }
+                        AccessPage.MEMBERS -> {
+                            Text("အဖွဲ့ဝင်လျှောက်လွှာများ / Pending members")
+                            if (pendingMembers.isEmpty()) Text("No pending members.")
+                            pendingMembers.forEach { member ->
+                                Text("${member.name} · ${member.email}")
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = { reviewDecision = member to true }, enabled = !busy) { Text("Approve") }
+                                    TextButton(onClick = { reviewDecision = member to false }, enabled = !busy) { Text("Reject") }
+                                }
+                            }
+                            TextButton(onClick = { refreshAccess() }, enabled = !busy) { Text("Back") }
                         }
                         AccessPage.DENIED -> {
                             Text("အကောင့်အသုံးပြုခွင့် မရှိပါ။ / Access unavailable")
@@ -95,6 +129,19 @@ class RescueAccessActivity : ComponentActivity() {
                         }, enabled = !busy) { Text("ထွက်ရန် / Sign out") }
                     }
                     TextButton(onClick = { finish() }) { Text("ပြန်သွားရန် / Back") }
+                }
+                reviewDecision?.let { (member, approve) ->
+                    AlertDialog(
+                        onDismissRequest = { reviewDecision = null },
+                        title = { Text(if (approve) "Approve membership?" else "Reject membership?") },
+                        text = { Text("${member.name} · ${member.email}") },
+                        confirmButton = {
+                            TextButton(onClick = { reviewDecision = null; reviewMember(member.uid, approve) }) {
+                                Text(if (approve) "Approve" else "Reject")
+                            }
+                        },
+                        dismissButton = { TextButton(onClick = { reviewDecision = null }) { Text("Cancel") } }
+                    )
                 }
             }
         }
@@ -129,10 +176,13 @@ class RescueAccessActivity : ComponentActivity() {
             when (val access = result.result) {
                 StaffAccess.NoMembership -> loadOrganizations()
                 StaffAccess.Pending -> page = AccessPage.PENDING
+                StaffAccess.OrganizationPending -> page = AccessPage.ORG_PENDING
                 StaffAccess.Denied -> page = AccessPage.DENIED
                 StaffAccess.PlatformAdmin -> page = AccessPage.PLATFORM
                 is StaffAccess.Approved -> {
                     approvedOrganization = access.organization.name
+                    managedOrganization = access.organization.id
+                    canManageMembers = access.member.role == MemberRole.ORGANIZATION_ADMIN
                     page = AccessPage.APPROVED
                 }
             }
@@ -162,6 +212,53 @@ class RescueAccessActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun submitOrganization(name: String, organization: String) {
+        val user = auth.staffUser ?: return
+        val email = user.email ?: return
+        busy = true
+        message = null
+        auth.roles.requestOrganization(user.uid, email, name, organization).addOnCompleteListener(this) { result ->
+            busy = false
+            if (result.isSuccessful) page = AccessPage.ORG_PENDING
+            else message = "Organization request failed. Return and refresh to check its status."
+        }
+    }
+
+    private fun showMembers() {
+        busy = true
+        message = null
+        page = AccessPage.MEMBERS
+        auth.roles.pendingMembers(managedOrganization).addOnCompleteListener(this) { result ->
+            busy = false
+            if (result.isSuccessful) pendingMembers = result.result
+            else message = "Could not load membership requests."
+        }
+    }
+
+    private fun reviewMember(uid: String, approve: Boolean) {
+        val actor = auth.staffUser ?: return
+        busy = true
+        auth.roles.reviewMember(actor.uid, managedOrganization, uid, approve).addOnCompleteListener(this) { result ->
+            busy = false
+            if (result.isSuccessful) showMembers()
+            else message = "Review failed. Refresh the membership list and try again."
+        }
+    }
+}
+
+@Composable
+private fun OrganizationForm(enabled: Boolean, submit: (String, String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var organization by remember { mutableStateOf("") }
+    Text("အဖွဲ့အစည်း လျှောက်ထားရန် / Request organization", style = MaterialTheme.typography.titleLarge)
+    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("အမည် / Contact name") },
+        singleLine = true, enabled = enabled)
+    OutlinedTextField(organization, { organization = it }, Modifier.fillMaxWidth(),
+        label = { Text("အဖွဲ့အစည်းအမည် / Organization name") }, singleLine = true, enabled = enabled)
+    Button(onClick = { submit(name.trim(), organization.trim()) }, enabled = enabled &&
+        name.trim().length in 2..100 && organization.trim().length in 2..120,
+        modifier = Modifier.fillMaxWidth()) { Text("Submit for review") }
 }
 
 @Composable

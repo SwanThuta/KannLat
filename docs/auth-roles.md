@@ -6,7 +6,7 @@
 
 The demo starts the public session and displays its connection state. Open Rescue team to sign in or create a staff account in the Compose screen. New staff select a verified active organization and submit a pending membership request. The screen can refresh the approval status.
 
-Approved staff see their organization name. Rescue operations and organization approval screens remain planned. Platform admins use the web portal once its login is implemented.
+Approved staff see their organization name. Organization admins can review pending members. A staff user without a membership can also request a new organization. Platform admins sign in to the web portal to verify or reject requests.
 
 Use `service.roles.loadAccess(staffUid)` after successful staff login. It reads from the server to verify the current role and organization. Handle task failures as an unavailable verification state and do not grant access from cached data.
 
@@ -26,7 +26,9 @@ Staff must use email/password authentication. A member requires an approved acti
 
 The rules allow staff to read their own role records. Approved organization admins can read members of their own organization. Platform admins can read membership and organization records. Staff can read the directory of verified active organizations.
 
-Staff can create their own pending membership for a verified active organization. Rules reject extra fields, mismatched emails, elevated roles and existing-document updates. All other client writes remain denied. A trusted operator must provision initial organizations and administrators until the approval workflows are implemented.
+Staff can create their own pending membership for a verified active organization or request a new organization. Platform admins can verify or reject organization requests. Verification atomically creates the organization and makes its representative the first organization admin. Organization admins can approve or reject pending rescue members in their own organization. Each review requires an immutable audit event in the same batch.
+
+Other client writes remain denied. Suspension and account management are still pending. A trusted operator must provision the first platform admin.
 
 ## Local verification
 
@@ -34,8 +36,24 @@ From `firebase/` run with JDK 25 and the Firebase CLI
 
 ```powershell
 firebase emulators:exec --only auth,firestore --project demo-kannlat "node tests/roles.mjs"
+firebase emulators:exec --only auth,firestore --project demo-kannlat "node tests/workflows.mjs"
 ```
 
 The test seeds emulator-only records and checks role reads, cross-organization isolation, pending and suspended access, valid membership requests and attempted privilege escalation. Android session persistence and the Compose login flow still require device testing.
 
-Staff email ownership is not verified by this flow. An approver must verify membership before granting access. Organization registration, approvals, audit events and suspension writes remain pending.
+Staff email ownership is not verified by this flow. An approver must verify membership and the organization representative before granting access.
+
+## Try the workflow locally
+
+1. Start the emulators from `firebase/` with `firebase emulators:start --project demo-kannlat`.
+2. In the Emulator UI at `http://localhost:4000`, create an email/password user in Authentication. Copy its UID.
+3. In the emulator Firestore UI, create `admins/{uid}` with `role` set to `PLATFORM_ADMIN` and `isActive` set to boolean true. These records are for local testing only.
+4. Start the web portal with `npm run dev` from `web/` and sign in using that test account.
+5. Build the Android debug app with `./gradlew :app:assembleDebug -PkannlatEmulators=true` from `android/`. Install it in an Android emulator. The app connects to the host via `10.0.2.2`. This option is debug-only and does not work on a physical phone without additional networking.
+6. Register a staff account in the app, request an organization, then verify it in the portal. Refresh the app to see the new organization-admin access. Register a second staff account, request membership and review it from the first account.
+
+## Cloud bootstrap
+
+For a real development project, a trusted Firebase project operator creates the platform administrator's email/password account in Authentication and adds `admins/{uid}` in Firestore with the fields above. Verify the UID and intended person through a trusted channel. Never grant this role from a client or share service account keys.
+
+Cloud rules are not deployed by these changes. Review and explicitly deploy the tested rules to the intended project before using cloud workflows. Keep the portal in emulator mode until that setup is complete.

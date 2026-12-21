@@ -13,13 +13,24 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("boolean", "USE_FIREBASE_EMULATORS", "false")
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    buildTypes {
+        debug {
+            if (providers.gradleProperty("kannlatEmulators").orNull == "true") {
+                buildConfigField("boolean", "USE_FIREBASE_EMULATORS", "true")
+            }
+        }
+    }
 }
 
 dependencies {

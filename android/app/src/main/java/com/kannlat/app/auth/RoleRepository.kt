@@ -26,9 +26,12 @@ data class Organization(
     val isActive: Boolean
 )
 
+data class PendingMember(val uid: String, val name: String, val email: String)
+
 sealed class StaffAccess {
     data object NoMembership : StaffAccess()
     data object Pending : StaffAccess()
+    data object OrganizationPending : StaffAccess()
     data object Denied : StaffAccess()
     data class Approved(val member: RescueMember, val organization: Organization) : StaffAccess()
     data object PlatformAdmin : StaffAccess()
@@ -62,6 +65,36 @@ class RoleRepository(staffApp: FirebaseApp) {
         return db.collection("rescueMembers").document(uid).set(data)
     }
 
+    fun requestOrganization(uid: String, email: String, requesterName: String, name: String): Task<Void> =
+        db.collection("organizationRequests").document(uid).set(
+            mapOf(
+                "name" to name.trim(), "requesterName" to requesterName.trim(),
+                "email" to email, "status" to "PENDING", "createdAt" to FieldValue.serverTimestamp()
+            )
+        )
+
+    fun pendingMembers(organizationId: String): Task<List<PendingMember>> = db.collection("rescueMembers")
+        .whereEqualTo("organizationId", organizationId)
+        .whereEqualTo("verificationStatus", "PENDING")
+        .get(Source.SERVER).continueWith { result ->
+            result.result.documents.map { doc ->
+                PendingMember(doc.id, doc.getString("name") ?: "", doc.getString("email") ?: "")
+            }
+        }
+
+    fun reviewMember(actorUid: String, organizationId: String, uid: String, approve: Boolean): Task<Void> {
+        val batch = db.batch()
+        batch.update(db.collection("rescueMembers").document(uid), mapOf(
+            "verificationStatus" to if (approve) "APPROVED" else "REJECTED",
+            "isActive" to approve
+        ))
+        batch.set(db.collection("auditEvents").document("membership_$uid"), mapOf(
+            "actorUid" to actorUid, "action" to if (approve) "MEMBER_APPROVED" else "MEMBER_REJECTED",
+            "targetId" to uid, "organizationId" to organizationId, "createdAt" to FieldValue.serverTimestamp()
+        ))
+        return batch.commit()
+    }
+
     fun loadAccess(uid: String): Task<StaffAccess> =
         db.collection("admins").document(uid).get(Source.SERVER).onSuccessTask { admin ->
             if (admin.exists() && admin.getString("role") == "PLATFORM_ADMIN" &&
@@ -75,7 +108,7 @@ class RoleRepository(staffApp: FirebaseApp) {
 
     private fun loadMember(uid: String): Task<StaffAccess> =
         db.collection("rescueMembers").document(uid).get(Source.SERVER).onSuccessTask { doc ->
-            if (!doc.exists()) return@onSuccessTask Tasks.forResult<StaffAccess>(StaffAccess.NoMembership)
+            if (!doc.exists()) return@onSuccessTask loadOrganizationRequest(uid)
             val role = runCatching { MemberRole.valueOf(doc.getString("role") ?: "") }.getOrNull()
             val status = runCatching {
                 VerificationStatus.valueOf(doc.getString("verificationStatus") ?: "")
@@ -104,6 +137,16 @@ class RoleRepository(staffApp: FirebaseApp) {
                         )
                     }
                 }
+            }
+        }
+
+    private fun loadOrganizationRequest(uid: String): Task<StaffAccess> =
+        db.collection("organizationRequests").document(uid).get(Source.SERVER).continueWith { result ->
+            val request = result.result
+            when {
+                !request.exists() -> StaffAccess.NoMembership
+                request.getString("status") == "PENDING" -> StaffAccess.OrganizationPending
+                else -> StaffAccess.Denied
             }
         }
 }

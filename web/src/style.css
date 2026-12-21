@@ -12,3 +12,11 @@ p { line-height: 1.6; }
 .eyebrow { color: #146c68; font-weight: 650; }
 .status { display: inline-block; padding: 6px 12px; border-radius: 20px; background: #e2f3ef; }
 .note { color: #526771; }
+form { display: grid; gap: 16px; max-width: 420px; }
+label { display: grid; gap: 6px; font-weight: 600; }
+input { padding: 10px 12px; font: inherit; border: 1px solid #9db3b7; border-radius: 8px; }
+button { font: inherit; font-weight: 650; padding: 10px 16px; border: 0; border-radius: 8px; background: #146c68; color: white; cursor: pointer; }
+button.secondary { background: #e4ecee; color: #162b37; }
+button:disabled { opacity: .6; cursor: default; }
+article { border: 1px solid #d6e2e4; border-radius: 12px; padding: 16px; margin: 12px 0; }
+.error { color: #a12622; }

@@ -4,9 +4,12 @@ import android.content.Context
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.FirebaseFirestore
+import com.rescuelink.demo.BuildConfig
 
 /**
  * Public and staff sessions use separate Firebase apps. Signing staff out never
@@ -14,12 +17,33 @@ import com.google.firebase.auth.FirebaseUser
  */
 class KannLatAuthService(context: Context) {
     private val appContext = context.applicationContext
-    private val publicAuth = FirebaseAuth.getInstance()
+    private val publicApp = synchronized(appLock) {
+        if (BuildConfig.USE_FIREBASE_EMULATORS) {
+            FirebaseApp.getApps(appContext).firstOrNull { it.name == LOCAL_PUBLIC_APP }
+                ?: FirebaseApp.initializeApp(appContext, FirebaseOptions.Builder()
+                    .setApplicationId("1:123456789:android:demo")
+                    .setApiKey("demo-key")
+                    .setProjectId("demo-kannlat")
+                    .build(), LOCAL_PUBLIC_APP)
+        } else FirebaseApp.getInstance()
+    }
+    private val publicAuth = FirebaseAuth.getInstance(publicApp)
     private val staffApp = synchronized(appLock) {
-        FirebaseApp.getApps(appContext).firstOrNull { it.name == STAFF_APP }
-            ?: FirebaseApp.initializeApp(appContext, FirebaseApp.getInstance().options, STAFF_APP)
+        val name = if (BuildConfig.USE_FIREBASE_EMULATORS) LOCAL_STAFF_APP else STAFF_APP
+        FirebaseApp.getApps(appContext).firstOrNull { it.name == name }
+            ?: FirebaseApp.initializeApp(appContext, publicApp.options, name)
     }
     private val staffAuth = FirebaseAuth.getInstance(staffApp)
+    init {
+        if (BuildConfig.USE_FIREBASE_EMULATORS) synchronized(appLock) {
+            if (!emulatorsConfigured) {
+                publicAuth.useEmulator("10.0.2.2", 9099)
+                staffAuth.useEmulator("10.0.2.2", 9099)
+                FirebaseFirestore.getInstance(staffApp).useEmulator("10.0.2.2", 8080)
+                emulatorsConfigured = true
+            }
+        }
+    }
     private var pendingAnonymous: Task<FirebaseUser>? = null
 
     val roles = RoleRepository(staffApp)
@@ -52,6 +76,9 @@ class KannLatAuthService(context: Context) {
 
     companion object {
         private const val STAFF_APP = "kannlat-staff"
+        private const val LOCAL_STAFF_APP = "kannlat-local-staff"
+        private const val LOCAL_PUBLIC_APP = "kannlat-local-public"
         private val appLock = Any()
+        private var emulatorsConfigured = false
     }
 }

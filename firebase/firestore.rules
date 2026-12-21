@@ -1,63 +1,139 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function staffSignedIn() {
-      return request.auth != null &&
-        request.auth.token.firebase.sign_in_provider == 'password';
+    function staff() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'password';
     }
-    function memberPath() {
-      return /databases/$(database)/documents/rescueMembers/$(request.auth.uid);
+    function member(uid) {
+      return /databases/$(database)/documents/rescueMembers/$(uid);
     }
-    function adminPath() {
-      return /databases/$(database)/documents/admins/$(request.auth.uid);
+    function org(id) {
+      return /databases/$(database)/documents/organizations/$(id);
+    }
+    function application(uid) {
+      return /databases/$(database)/documents/organizationRequests/$(uid);
+    }
+    function audit(id) {
+      return /databases/$(database)/documents/auditEvents/$(id);
     }
     function platformAdmin() {
-      return staffSignedIn() && exists(adminPath()) &&
-        get(adminPath()).data.role == 'PLATFORM_ADMIN' &&
-        get(adminPath()).data.isActive == true;
+      return staff() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'PLATFORM_ADMIN' &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.isActive == true;
     }
-    function activeOrgAdmin() {
-      return staffSignedIn() && exists(memberPath()) &&
-        get(memberPath()).data.role == 'ORGANIZATION_ADMIN' &&
-        get(memberPath()).data.verificationStatus == 'APPROVED' &&
-        get(memberPath()).data.isActive == true &&
-        exists(/databases/$(database)/documents/organizations/$(get(memberPath()).data.organizationId)) &&
-        get(/databases/$(database)/documents/organizations/$(get(memberPath()).data.organizationId)).data.verificationStatus == 'VERIFIED' &&
-        get(/databases/$(database)/documents/organizations/$(get(memberPath()).data.organizationId)).data.isActive == true;
+    function verifiedOrg(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{1,128}$') && exists(org(id)) &&
+        get(org(id)).data.verificationStatus == 'VERIFIED' && get(org(id)).data.isActive == true;
     }
-    function verifiedOrganization(id) {
-      return id is string && id.matches('^[A-Za-z0-9_-]{1,128}$') &&
-        exists(/databases/$(database)/documents/organizations/$(id)) &&
-        get(/databases/$(database)/documents/organizations/$(id)).data.verificationStatus == 'VERIFIED' &&
-        get(/databases/$(database)/documents/organizations/$(id)).data.isActive == true;
+    function orgAdmin() {
+      return staff() && exists(member(request.auth.uid)) &&
+        get(member(request.auth.uid)).data.role == 'ORGANIZATION_ADMIN' &&
+        get(member(request.auth.uid)).data.verificationStatus == 'APPROVED' &&
+        get(member(request.auth.uid)).data.isActive == true &&
+        verifiedOrg(get(member(request.auth.uid)).data.organizationId);
     }
-    function validMembershipRequest(uid) {
-      let data = request.resource.data;
-      return staffSignedIn() && request.auth.uid == uid &&
-        data.keys().hasOnly(['name', 'email', 'organizationId', 'role', 'verificationStatus', 'isActive', 'createdAt']) &&
-        data.keys().hasAll(['name', 'email', 'organizationId', 'role', 'verificationStatus', 'isActive', 'createdAt']) &&
-        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
-        data.email is string && data.email == request.auth.token.email &&
-        data.role == 'RESCUE_MEMBER' && data.verificationStatus == 'PENDING' &&
-        data.isActive == false && data.createdAt == request.time &&
-        verifiedOrganization(data.organizationId);
+    function ownOrg() {
+      return get(member(request.auth.uid)).data.organizationId;
+    }
+    function pendingMembership(uid) {
+      let d = request.resource.data;
+      return staff() && request.auth.uid == uid && !exists(application(uid)) &&
+        d.keys().hasOnly(['name', 'email', 'organizationId', 'role', 'verificationStatus', 'isActive', 'createdAt']) &&
+        d.keys().hasAll(['name', 'email', 'organizationId', 'role', 'verificationStatus', 'isActive', 'createdAt']) &&
+        d.name is string && d.name.size() >= 2 && d.name.size() <= 100 &&
+        d.email == request.auth.token.email && d.role == 'RESCUE_MEMBER' &&
+        d.verificationStatus == 'PENDING' && d.isActive == false &&
+        d.createdAt == request.time && verifiedOrg(d.organizationId);
+    }
+    function validApplication(uid) {
+      let d = request.resource.data;
+      return staff() && request.auth.uid == uid && !exists(member(uid)) && !exists(org(uid)) &&
+        d.keys().hasOnly(['name', 'requesterName', 'email', 'status', 'createdAt']) &&
+        d.keys().hasAll(['name', 'requesterName', 'email', 'status', 'createdAt']) &&
+        d.name is string && d.name.size() >= 2 && d.name.size() <= 120 &&
+        d.requesterName is string && d.requesterName.size() >= 2 && d.requesterName.size() <= 100 &&
+        d.email == request.auth.token.email && d.status == 'PENDING' && d.createdAt == request.time;
+    }
+    function hasAudit(id, action, target, organization) {
+      let d = getAfter(audit(id)).data;
+      return !exists(audit(id)) && d.actorUid == request.auth.uid && d.action == action &&
+        d.targetId == target && d.organizationId == organization && d.createdAt == request.time;
+    }
+    function reviewApplication(uid) {
+      let d = request.resource.data;
+      return platformAdmin() && resource.data.status == 'PENDING' &&
+        d.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt']) &&
+        d.reviewedBy == request.auth.uid && d.reviewedAt == request.time &&
+        ((d.status == 'VERIFIED' && hasAudit('organization_' + uid, 'ORG_VERIFIED', uid, uid) &&
+          getAfter(org(uid)).data.verificationStatus == 'VERIFIED' &&
+          getAfter(member(uid)).data.role == 'ORGANIZATION_ADMIN') ||
+         (d.status == 'REJECTED' && hasAudit('organization_' + uid, 'ORG_REJECTED', uid, uid)));
+    }
+    function provisionOrg(uid) {
+      let d = request.resource.data;
+      return platformAdmin() && exists(application(uid)) &&
+        get(application(uid)).data.status == 'PENDING' &&
+        getAfter(application(uid)).data.status == 'VERIFIED' &&
+        d.keys().hasOnly(['name', 'verificationStatus', 'isActive', 'createdAt']) &&
+        d.name == get(application(uid)).data.name && d.verificationStatus == 'VERIFIED' &&
+        d.isActive == true && d.createdAt == request.time;
+    }
+    function provisionFirstAdmin(uid) {
+      let d = request.resource.data;
+      let a = get(application(uid)).data;
+      return platformAdmin() && exists(application(uid)) && a.status == 'PENDING' &&
+        getAfter(application(uid)).data.status == 'VERIFIED' &&
+        getAfter(org(uid)).data.verificationStatus == 'VERIFIED' &&
+        d.keys().hasOnly(['name', 'email', 'organizationId', 'role', 'verificationStatus', 'isActive', 'createdAt']) &&
+        d.name == a.requesterName && d.email == a.email && d.organizationId == uid &&
+        d.role == 'ORGANIZATION_ADMIN' && d.verificationStatus == 'APPROVED' &&
+        d.isActive == true && d.createdAt == request.time;
+    }
+    function reviewMember(uid) {
+      let d = request.resource.data;
+      return orgAdmin() && request.auth.uid != uid &&
+        resource.data.organizationId == ownOrg() && resource.data.role == 'RESCUE_MEMBER' &&
+        resource.data.verificationStatus == 'PENDING' && resource.data.isActive == false &&
+        d.diff(resource.data).affectedKeys().hasOnly(['verificationStatus', 'isActive']) &&
+        ((d.verificationStatus == 'APPROVED' && d.isActive == true &&
+          hasAudit('membership_' + uid, 'MEMBER_APPROVED', uid, ownOrg())) ||
+         (d.verificationStatus == 'REJECTED' && d.isActive == false &&
+          hasAudit('membership_' + uid, 'MEMBER_REJECTED', uid, ownOrg())));
     }
     match /admins/{uid} {
-      allow get: if staffSignedIn() && request.auth.uid == uid;
+      allow get: if staff() && request.auth.uid == uid;
     }
-    match /rescueMembers/{uid} {
-      allow create: if validMembershipRequest(uid);
-      allow get: if staffSignedIn() && request.auth.uid == uid;
-      allow read: if platformAdmin() ||
-        (activeOrgAdmin() && resource.data.organizationId == get(memberPath()).data.organizationId);
+    match /organizationRequests/{uid} {
+      allow read: if platformAdmin() || (staff() && request.auth.uid == uid);
+      allow create: if validApplication(uid);
+      allow update: if reviewApplication(uid);
     }
     match /organizations/{id} {
       allow read: if platformAdmin() ||
-        (staffSignedIn() && resource.data.verificationStatus == 'VERIFIED' && resource.data.isActive == true);
+        (staff() && resource.data.verificationStatus == 'VERIFIED' && resource.data.isActive == true);
+      allow create: if provisionOrg(id);
     }
-    // All other writes, including role changes and approvals, remain closed.
-    match /{document=**} {
-      allow write: if false;
+    match /rescueMembers/{uid} {
+      allow get: if staff() && request.auth.uid == uid;
+      allow read: if platformAdmin() || (orgAdmin() && resource.data.organizationId == ownOrg());
+      allow create: if pendingMembership(uid) || provisionFirstAdmin(uid);
+      allow update: if reviewMember(uid);
+    }
+    match /auditEvents/{id} {
+      allow read: if platformAdmin() || (orgAdmin() && resource.data.organizationId == ownOrg());
+      allow create: if request.resource.data.keys().hasOnly(['actorUid', 'action', 'targetId', 'organizationId', 'createdAt']) &&
+        request.resource.data.actorUid == request.auth.uid && request.resource.data.createdAt == request.time &&
+        ((platformAdmin() && id == 'organization_' + request.resource.data.targetId &&
+          request.resource.data.organizationId == request.resource.data.targetId &&
+          get(application(request.resource.data.targetId)).data.status == 'PENDING' &&
+          ((request.resource.data.action == 'ORG_VERIFIED' && getAfter(application(request.resource.data.targetId)).data.status == 'VERIFIED') ||
+           (request.resource.data.action == 'ORG_REJECTED' && getAfter(application(request.resource.data.targetId)).data.status == 'REJECTED'))) ||
+         (orgAdmin() && id == 'membership_' + request.resource.data.targetId &&
+          get(member(request.resource.data.targetId)).data.organizationId == ownOrg() &&
+          request.resource.data.organizationId == ownOrg() &&
+          get(member(request.resource.data.targetId)).data.verificationStatus == 'PENDING' &&
+          ((request.resource.data.action == 'MEMBER_APPROVED' && getAfter(member(request.resource.data.targetId)).data.verificationStatus == 'APPROVED') ||
+           (request.resource.data.action == 'MEMBER_REJECTED' && getAfter(member(request.resource.data.targetId)).data.verificationStatus == 'REJECTED'))));
     }
   }
 }

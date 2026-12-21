@@ -22,7 +22,7 @@ android {
 
 dependencies {
     implementation(project(":rescuelink-core"))
-    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation(platform("com.google.firebase:firebase-bom:34.12.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
 }

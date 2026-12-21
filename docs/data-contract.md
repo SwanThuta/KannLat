@@ -1,6 +1,6 @@
 # Proposed Firestore contract
 
-This is a design starting point. Finalize field names, types, indexes and rules together in Phase 2. These collections and rules are not deployed yet.
+The role fields below are now defined in [the authentication guide](auth-roles.md). SOS and audit fields remain proposed. The Phase 2 rules are local and have not been deployed to the cloud.
 
 ## Collections
 
@@ -26,7 +26,7 @@ The optional `gps` map contains latitude, longitude, accuracy in meters and capt
 
 ## Rules and testing
 
-Use allowlisted fields and validate types, ownership, role, active status and timestamps. Reject client changes to protected fields. Design queries and rules together, including access to SOS details after assignment.
+Use allowlisted fields and validate types, ownership, role, active status and timestamps. The first milestone denies all client writes. Future rules must reject changes to protected fields and design queries alongside access to SOS details after assignment.
 
 Test both permitted and denied operations with the Firebase Emulator Suite. Include simultaneous acceptance, role escalation attempts, suspended accounts, cross-organization reads and writes, repeated submissions and offline reconciliation.
 

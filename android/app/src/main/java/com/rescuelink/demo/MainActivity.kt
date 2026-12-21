@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.widget.*
 import com.rescuelink.core.RescueLinkEngine
 import com.rescuelink.core.SarRecorder
+import com.kannlat.app.auth.KannLatAuthService
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -32,6 +33,12 @@ class MainActivity : Activity() {
             setPadding(24, 48, 24, 24)
         }
         layout.addView(TextView(this).apply { text = "RescueLink offline demo"; textSize = 24f })
+        val sessionStatus = TextView(this).apply { text = "Connecting public session…" }
+        layout.addView(sessionStatus)
+        KannLatAuthService(this).ensurePublicUser().addOnCompleteListener(this) { task ->
+            sessionStatus.text = if (task.isSuccessful) "Public session ready"
+                else "Public session unavailable. Offline analysis remains available."
+        }
         input = EditText(this).apply {
             hint = "Enter Burmese or English SOS"
             minLines = 3

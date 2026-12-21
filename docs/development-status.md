@@ -13,7 +13,7 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 ## Phase 1 foundation progress
 
 - Android application ID is aligned with `com.kannlat.app`. The Google services plugin, client configuration, Firebase Auth and Firestore SDK dependencies are configured.
-- The team registered Android and web apps in `kannlat-dev`. Confirm the enabled authentication providers, database region and Firestore creation in the console.
+- The team registered Android and web apps in `kannlat-dev` and confirmed Anonymous and Email/Password authentication and the default Firestore database. The database region was not recorded.
 - A React and TypeScript portal shell and local Firebase emulator configuration are in place. The portal has no login or admin operations yet.
 - Phase 1 Firestore rules deny client access until the role rules are implemented and tested.
 - Verified the Android debug build with Firebase SDK dependencies and checked that both speech model files are inside the APK.
@@ -23,10 +23,20 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 
 ## Remaining work
 
+## Phase 2 first milestone
+
+- Added the Kotlin public/staff authentication service and server-verified role repository.
+- The demo starts an anonymous public session. Staff login UI and membership workflows remain pending.
+- Added local role-read rules with all client writes denied. Emulator tests passed for role reads, organization isolation, suspension and privilege escalation.
+- Android debug build passed after pinning Firebase BoM 34.12.0 for Kotlin compatibility.
+- Role rules have not been deployed. Device session persistence and staff sign-in remain unverified.
+
+## Remaining phase work
+
 | Phase | Work | State |
 | --- | --- | --- |
-| 1 | Confirm architecture, Firebase project settings and local setup | Local foundation verified. Confirm cloud provider settings and Firestore region with the team. |
-| 2 | Authentication, onboarding, roles and Security Rules | Pending |
+| 1 | Confirm architecture, Firebase project settings and local setup | Complete. |
+| 2 | Authentication, onboarding, roles and Security Rules | First milestone implemented and locally tested. Onboarding and management workflows remain. |
 | 3 | Compose public SOS UI, recording service abstraction and review | Pending |
 | 4 | Durable SOS upload, retry, status tracking and duplicate prevention | Pending |
 | 5 | Android rescue mode, organization management and atomic acceptance | Pending |
@@ -38,6 +48,6 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 - The existing demo is a test interface and has no Firebase delivery or rescue workflow.
 - Model assets total roughly 450 MiB before packaging. Memory use, first-use storage, latency and transcription accuracy need physical-device validation.
 - Anonymous accounts may be lost when app data is cleared. Session handling between public and rescue modes needs design and testing.
-- Cloud authentication and database settings require console confirmation. Trusted administrator provisioning and retention policy remain to be decided.
+- Trusted administrator provisioning and retention policy remain to be decided.
 
 Update this file after each phase with tests run, results and remaining issues.

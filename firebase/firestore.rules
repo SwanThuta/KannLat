@@ -1,9 +1,46 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Phase 1 denies all client access until role rules have been tested.
+    function staffSignedIn() {
+      return request.auth != null &&
+        request.auth.token.firebase.sign_in_provider == 'password';
+    }
+    function memberPath() {
+      return /databases/$(database)/documents/rescueMembers/$(request.auth.uid);
+    }
+    function adminPath() {
+      return /databases/$(database)/documents/admins/$(request.auth.uid);
+    }
+    function platformAdmin() {
+      return staffSignedIn() && exists(adminPath()) &&
+        get(adminPath()).data.role == 'PLATFORM_ADMIN' &&
+        get(adminPath()).data.isActive == true;
+    }
+    function activeOrgAdmin() {
+      return staffSignedIn() && exists(memberPath()) &&
+        get(memberPath()).data.role == 'ORGANIZATION_ADMIN' &&
+        get(memberPath()).data.verificationStatus == 'APPROVED' &&
+        get(memberPath()).data.isActive == true &&
+        exists(/databases/$(database)/documents/organizations/$(get(memberPath()).data.organizationId)) &&
+        get(/databases/$(database)/documents/organizations/$(get(memberPath()).data.organizationId)).data.verificationStatus == 'VERIFIED' &&
+        get(/databases/$(database)/documents/organizations/$(get(memberPath()).data.organizationId)).data.isActive == true;
+    }
+    match /admins/{uid} {
+      allow get: if staffSignedIn() && request.auth.uid == uid;
+    }
+    match /rescueMembers/{uid} {
+      allow get: if staffSignedIn() && request.auth.uid == uid;
+      allow read: if platformAdmin() ||
+        (activeOrgAdmin() && resource.data.organizationId == get(memberPath()).data.organizationId);
+    }
+    match /organizations/{id} {
+      allow read: if platformAdmin() ||
+        (staffSignedIn() && resource.data.verificationStatus == 'VERIFIED' && resource.data.isActive == true);
+    }
+    // Role provisioning and all other writes stay closed in this milestone.
+    // Later milestones add narrowly scoped, tested permissions.
     match /{document=**} {
-      allow read, write: if false;
+      allow write: if false;
     }
   }
 }

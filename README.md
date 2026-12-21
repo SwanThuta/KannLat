@@ -5,6 +5,7 @@
 - [Project specification](spec.md) covers scope, technology, roles and user flows.
 - [Architecture](docs/architecture.md) explains component boundaries.
 - [Data contract](docs/data-contract.md) describes the proposed Firestore schema.
+- [Authentication and roles](docs/auth-roles.md) explains the Phase 2 foundation and tests.
 - [Teammate setup](docs/team-setup.md) covers local development.
 - [Development status](docs/development-status.md) tracks completed and pending work.
 - [Agent guide](agent.md) and [AGENTS.md](AGENTS.md) provide coding instructions.

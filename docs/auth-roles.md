@@ -28,7 +28,7 @@ The rules allow staff to read their own role records. Approved organization admi
 
 Staff can create their own pending membership for a verified active organization or request a new organization. Platform admins can verify or reject organization requests. Verification atomically creates the organization and makes its representative the first organization admin. Organization admins can approve or reject pending rescue members in their own organization. Each review requires an immutable audit event in the same batch.
 
-Other client writes remain denied. Suspension and account management are still pending. A trusted operator must provision the first platform admin.
+Platform admins can suspend or restore verified organizations and approved staff memberships in the portal. Each change requires a new immutable audit event in the same batch. Suspended organizations cannot exercise organization-admin or rescue-member access. Staff suspension changes application access through the membership record; it does not disable the Firebase Authentication identity. Platform admin records remain managed by a trusted operator. Other client writes remain denied.
 
 ## Local verification
 
@@ -39,7 +39,7 @@ firebase emulators:exec --only auth,firestore --project demo-kannlat "node tests
 firebase emulators:exec --only auth,firestore --project demo-kannlat "node tests/workflows.mjs"
 ```
 
-The test seeds emulator-only records and checks role reads, cross-organization isolation, pending and suspended access, valid membership requests and attempted privilege escalation. Android session persistence and the Compose login flow still require device testing.
+The tests seed emulator-only records and check role reads, cross-organization isolation, pending and suspended access, valid membership requests, privilege escalation, suspension and restoration, and audit enforcement. Android session persistence and the Compose login flow still require device testing.
 
 Staff email ownership is not verified by this flow. An approver must verify membership and the organization representative before granting access.
 

@@ -45,14 +45,20 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 - Verification creates the organization and its first admin in one batch. Organization admins can review pending members in Android.
 - Rules require matching, immutable audit events for decisions. Emulator tests passed for approval, denied escalation and missing audit records.
 - Android debug and React builds passed. An opt-in Android emulator build is available.
-- Cloud deployment, real-device workflow testing, suspension and account management remain pending.
+- Cloud deployment and real-device workflow testing remain pending.
+
+## Phase 2 suspension and account management
+
+- The portal can suspend and restore verified organizations and approved staff memberships.
+- Firestore requires an atomic audit event for each access change and denies unauthorized changes. Local emulator workflow tests cover these operations.
+- Staff suspension controls application access. Firebase Authentication identities are managed separately by trusted operators.
 
 ## Remaining phase work
 
 | Phase | Work | State |
 | --- | --- | --- |
 | 1 | Confirm architecture, Firebase project settings and local setup | Complete. |
-| 2 | Authentication, onboarding, roles and Security Rules | First milestone implemented and locally tested. Onboarding and management workflows remain. |
+| 2 | Authentication, onboarding, roles and Security Rules | Onboarding and access management implemented and locally tested. Device testing and cloud deployment remain. |
 | 3 | Compose public SOS UI, recording service abstraction and review | Pending |
 | 4 | Durable SOS upload, retry, status tracking and duplicate prevention | Pending |
 | 5 | Android rescue mode, organization management and atomic acceptance | Pending |

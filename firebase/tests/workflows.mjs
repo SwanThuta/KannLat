@@ -103,4 +103,32 @@ const rejectionAudit = put(`auditEvents/organization_${rejected.uid}`, {
 }, "createdAt");
 assert.equal((await commit(admin.token, [rejection, rejectionAudit])).status, 200);
 assert.equal((await commit(admin.token, [rejection, rejectionAudit])).status, 403);
-console.log("Organization provisioning, member approval and atomic audit protections passed.");
+function accessChange(kind, targetId, active, eventId, actorUid = admin.uid) {
+  const organizationId = kind === "organization" ? targetId : requester.uid;
+  const action = (kind === "organization" ? "ORG_" : "ACCOUNT_") + (active ? "RESTORED" : "SUSPENDED");
+  return [
+    put(`${kind === "organization" ? "organizations" : "rescueMembers"}/${targetId}`,
+      { isActive: active, auditEventId: eventId }, null, true),
+    put(`auditEvents/${eventId}`, { actorUid, action, targetId, organizationId }, "createdAt"),
+  ];
+}
+const suspendOrg = accessChange("organization", requester.uid, false, "suspend-org");
+assert.equal((await commit(admin.token, [suspendOrg[0]])).status, 403);
+assert.equal((await commit(requester.token, suspendOrg)).status, 403);
+assert.equal((await commit(admin.token, accessChange("organization", requester.uid, false, "forged", requester.uid))).status, 403);
+assert.equal((await commit(admin.token, [suspendOrg[1]])).status, 403);
+const suspended = await commit(admin.token, suspendOrg);
+if (suspended.status !== 200) throw new Error(`Organization suspension failed: ${await suspended.text()}`);
+const memberRead = await fetch(`${api}/rescueMembers/${member.uid}`, {
+  headers: { Authorization: `Bearer ${requester.token}` },
+});
+assert.equal(memberRead.status, 403);
+assert.equal((await commit(admin.token, accessChange("organization", requester.uid, true, "restore-org"))).status, 200);
+const suspendMember = accessChange("account", member.uid, false, "suspend-member");
+assert.equal((await commit(requester.token, suspendMember)).status, 403);
+assert.equal((await commit(admin.token, [suspendMember[0]])).status, 403);
+assert.equal((await commit(admin.token, suspendMember)).status, 200);
+assert.equal((await commit(admin.token, accessChange("account", member.uid, true, "restore-member"))).status, 200);
+const roleChange = put(`rescueMembers/${member.uid}`, { role: "ORGANIZATION_ADMIN" }, null, true);
+assert.equal((await commit(admin.token, [roleChange])).status, 403);
+console.log("Organization provisioning, member approval, suspension, restoration and audit protections passed.");

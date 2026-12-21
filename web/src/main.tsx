@@ -6,6 +6,11 @@ import { auth, db, usingEmulators } from "./firebase";
 import "./style.css";
 
 type Application = { id: string; name: string; requesterName: string; email: string };
+type ManagedOrganization = { id: string; name: string; isActive: boolean; verificationStatus: string };
+type ManagedMember = {
+  id: string; name: string; email: string; organizationId: string;
+  role: string; verificationStatus: string; isActive: boolean;
+};
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -14,6 +19,8 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [applications, setApplications] = useState<Application[]>([]);
+  const [organizations, setOrganizations] = useState<ManagedOrganization[]>([]);
+  const [members, setMembers] = useState<ManagedMember[]>([]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -24,6 +31,8 @@ function App() {
       setUser(current);
       setAuthorized(false);
       setApplications([]);
+      setOrganizations([]);
+      setMembers([]);
       setLoading(true);
       try {
         if (current) {
@@ -55,6 +64,23 @@ function App() {
         id: item.id, name: item.data().name, requesterName: item.data().requesterName, email: item.data().email,
       }))),
       () => setError("Could not load organization requests."));
+  }, [authorized]);
+
+  useEffect(() => {
+    if (!authorized) return;
+    const failed = () => setError("Could not load account management data.");
+    const stopOrganizations = onSnapshot(collection(db, "organizations"), (snapshot) =>
+      setOrganizations(snapshot.docs.map((item) => ({
+        id: item.id, name: item.data().name ?? item.id, isActive: item.data().isActive === true,
+        verificationStatus: item.data().verificationStatus ?? "",
+      }))), failed);
+    const stopMembers = onSnapshot(collection(db, "rescueMembers"), (snapshot) =>
+      setMembers(snapshot.docs.map((item) => ({
+        id: item.id, name: item.data().name ?? item.id, email: item.data().email ?? "",
+        organizationId: item.data().organizationId ?? "", role: item.data().role ?? "",
+        verificationStatus: item.data().verificationStatus ?? "", isActive: item.data().isActive === true,
+      }))), failed);
+    return () => { stopOrganizations(); stopMembers(); };
   }, [authorized]);
 
   async function login(event: FormEvent) {
@@ -103,6 +129,31 @@ function App() {
     }
   }
 
+  async function setAccess(kind: "organization" | "account", id: string, organizationId: string, active: boolean, label: string) {
+    if (!user || !authorized || (kind === "account" && id === user.uid)) return;
+    if (!window.confirm(`${active ? "Restore" : "Suspend"} access for ${label}?`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      const batch = writeBatch(db);
+      const event = doc(collection(db, "auditEvents"));
+      batch.update(doc(db, kind === "organization" ? "organizations" : "rescueMembers", id), {
+        isActive: active, auditEventId: event.id,
+      });
+      const action = kind === "organization"
+        ? (active ? "ORG_RESTORED" : "ORG_SUSPENDED")
+        : (active ? "ACCOUNT_RESTORED" : "ACCOUNT_SUSPENDED");
+      batch.set(event, {
+        actorUid: user.uid, action, targetId: id, organizationId, createdAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } catch {
+      setError("Access change failed. Refresh and check the current status.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main>
       <header>KANNLAT</header>
@@ -130,6 +181,35 @@ function App() {
                 <p>{application.requesterName} · {application.email}</p>
                 <button disabled={busy} onClick={() => void review(application, true)}>Verify</button>{" "}
                 <button className="secondary" disabled={busy} onClick={() => void review(application, false)}>Reject</button>
+              </article>
+            ))}
+            <h2>Organizations</h2>
+            {organizations.length === 0 && <p>No organizations.</p>}
+            {organizations.map((organization) => (
+              <article key={organization.id}>
+                <h3>{organization.name}</h3>
+                <p>{organization.verificationStatus} · {organization.isActive ? "Active" : "Suspended"}</p>
+                {organization.verificationStatus === "VERIFIED" && (
+                  <button className="secondary" disabled={busy} onClick={() =>
+                    void setAccess("organization", organization.id, organization.id, !organization.isActive, organization.name)}>
+                    {organization.isActive ? "Suspend organization" : "Restore organization"}
+                  </button>
+                )}
+              </article>
+            ))}
+            <h2>Staff accounts</h2>
+            {members.length === 0 && <p>No staff accounts.</p>}
+            {members.map((member) => (
+              <article key={member.id}>
+                <h3>{member.name}</h3>
+                <p>{member.email} · {member.role}</p>
+                <p>{member.verificationStatus} · {member.isActive ? "Active" : "Inactive"}</p>
+                {member.verificationStatus === "APPROVED" && member.id !== user?.uid && (
+                  <button className="secondary" disabled={busy} onClick={() =>
+                    void setAccess("account", member.id, member.organizationId, !member.isActive, member.name)}>
+                    {member.isActive ? "Suspend account" : "Restore account"}
+                  </button>
+                )}
               </article>
             ))}
           </>

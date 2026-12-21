@@ -59,6 +59,43 @@ service cloud.firestore {
       return !exists(audit(id)) && d.actorUid == request.auth.uid && d.action == action &&
         d.targetId == target && d.organizationId == organization && d.createdAt == request.time;
     }
+    function validAuditId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{1,128}$');
+    }
+    function managementAudit(id, action, target, organization) {
+      return validAuditId(id) && hasAudit(id, action, target, organization);
+    }
+    function manageOrganization(id) {
+      let d = request.resource.data;
+      return platformAdmin() && resource.data.verificationStatus == 'VERIFIED' &&
+        d.diff(resource.data).affectedKeys().hasOnly(['isActive', 'auditEventId']) &&
+        d.isActive is bool && d.isActive != resource.data.isActive &&
+        managementAudit(d.auditEventId, d.isActive ? 'ORG_RESTORED' : 'ORG_SUSPENDED', id, id);
+    }
+    function manageAccount(uid) {
+      let d = request.resource.data;
+      return platformAdmin() && request.auth.uid != uid &&
+        resource.data.verificationStatus == 'APPROVED' &&
+        resource.data.role in ['RESCUE_MEMBER', 'ORGANIZATION_ADMIN'] &&
+        d.diff(resource.data).affectedKeys().hasOnly(['isActive', 'auditEventId']) &&
+        d.isActive is bool && d.isActive != resource.data.isActive &&
+        managementAudit(d.auditEventId, d.isActive ? 'ACCOUNT_RESTORED' : 'ACCOUNT_SUSPENDED',
+          uid, resource.data.organizationId);
+    }
+    function managementEvent(id, d) {
+      return platformAdmin() &&
+        ((d.action in ['ORG_SUSPENDED', 'ORG_RESTORED'] && d.organizationId == d.targetId &&
+          get(org(d.targetId)).data.isActive != getAfter(org(d.targetId)).data.isActive &&
+          getAfter(org(d.targetId)).data.auditEventId == id &&
+          ((d.action == 'ORG_RESTORED' && getAfter(org(d.targetId)).data.isActive == true) ||
+           (d.action == 'ORG_SUSPENDED' && getAfter(org(d.targetId)).data.isActive == false))) ||
+         (d.action in ['ACCOUNT_SUSPENDED', 'ACCOUNT_RESTORED'] &&
+          get(member(d.targetId)).data.organizationId == d.organizationId &&
+          get(member(d.targetId)).data.isActive != getAfter(member(d.targetId)).data.isActive &&
+          getAfter(member(d.targetId)).data.auditEventId == id &&
+          ((d.action == 'ACCOUNT_RESTORED' && getAfter(member(d.targetId)).data.isActive == true) ||
+           (d.action == 'ACCOUNT_SUSPENDED' && getAfter(member(d.targetId)).data.isActive == false))));
+    }
     function reviewApplication(uid) {
       let d = request.resource.data;
       return platformAdmin() && resource.data.status == 'PENDING' &&
@@ -112,12 +149,13 @@ service cloud.firestore {
       allow read: if platformAdmin() ||
         (staff() && resource.data.verificationStatus == 'VERIFIED' && resource.data.isActive == true);
       allow create: if provisionOrg(id);
+      allow update: if manageOrganization(id);
     }
     match /rescueMembers/{uid} {
       allow get: if staff() && request.auth.uid == uid;
       allow read: if platformAdmin() || (orgAdmin() && resource.data.organizationId == ownOrg());
       allow create: if pendingMembership(uid) || provisionFirstAdmin(uid);
-      allow update: if reviewMember(uid);
+      allow update: if reviewMember(uid) || manageAccount(uid);
     }
     match /auditEvents/{id} {
       allow read: if platformAdmin() || (orgAdmin() && resource.data.organizationId == ownOrg());
@@ -134,6 +172,9 @@ service cloud.firestore {
           get(member(request.resource.data.targetId)).data.verificationStatus == 'PENDING' &&
           ((request.resource.data.action == 'MEMBER_APPROVED' && getAfter(member(request.resource.data.targetId)).data.verificationStatus == 'APPROVED') ||
            (request.resource.data.action == 'MEMBER_REJECTED' && getAfter(member(request.resource.data.targetId)).data.verificationStatus == 'REJECTED'))));
+      allow create: if request.resource.data.keys().hasOnly(['actorUid', 'action', 'targetId', 'organizationId', 'createdAt']) &&
+        request.resource.data.actorUid == request.auth.uid && request.resource.data.createdAt == request.time &&
+        managementEvent(id, request.resource.data);
     }
   }
 }

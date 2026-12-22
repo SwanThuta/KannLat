@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -31,9 +32,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 
-private enum class AccessPage { LOGIN, REGISTER, ENROLL, ORGANIZATION, ORG_PENDING, PENDING, APPROVED, MEMBERS, DENIED, PLATFORM }
+private enum class AccessPage { LOGIN, REGISTER, ENROLL, ORGANIZATION, ORG_PENDING, PENDING, APPROVED, QUEUE, MEMBERS, DENIED, PLATFORM }
 
-/** Staff entry and membership requests. Rescue operations are added in a later phase. */
+/** Staff entry, membership requests and rescue operations. */
 class RescueAccessActivity : ComponentActivity() {
     private lateinit var auth: KannLatAuthService
     private var page by mutableStateOf(AccessPage.LOGIN)
@@ -44,6 +45,10 @@ class RescueAccessActivity : ComponentActivity() {
     private var managedOrganization by mutableStateOf("")
     private var canManageMembers by mutableStateOf(false)
     private var pendingMembers by mutableStateOf<List<PendingMember>>(emptyList())
+    private var approvedMember: RescueMember? = null
+    private var requests by mutableStateOf<List<RescueRequest>>(emptyList())
+    private var showAssigned by mutableStateOf(false)
+    private var acceptDecision by mutableStateOf<RescueRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,7 +106,31 @@ class RescueAccessActivity : ComponentActivity() {
                             if (canManageMembers) {
                                 Button(onClick = { showMembers() }, enabled = !busy) { Text("အဖွဲ့ဝင်များ စိစစ်ရန် / Review members") }
                             }
-                            Text("Rescue operations will be available in a later update.")
+                            Button(onClick = { loadRequests(false) }, enabled = !busy) {
+                                Text("အရေးပေါ် တောင်းခံမှုများ / SOS requests")
+                            }
+                        }
+                        AccessPage.QUEUE -> {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { loadRequests(false) }, enabled = !busy) {
+                                    Text("စောင့်ဆိုင်းနေသော / Pending")
+                                }
+                                TextButton(onClick = { loadRequests(true) }, enabled = !busy) {
+                                    Text("လက်ခံထားသော / Assigned")
+                                }
+                            }
+                            Text(if (showAssigned) "အဖွဲ့၏ တောင်းခံမှုများ / Organization assignments"
+                                else "လက်ခံနိုင်သော တောင်းခံမှုများ / Available requests")
+                            TextButton(onClick = { loadRequests(showAssigned) }, enabled = !busy) {
+                                Text("ပြန်စစ်ရန် / Refresh")
+                            }
+                            if (!busy && requests.isEmpty() && message == null) Text("တောင်းခံမှု မရှိပါ / No requests")
+                            requests.forEach { request ->
+                                RescueRequestCard(request, !busy && !showAssigned) { acceptDecision = request }
+                            }
+                            TextButton(onClick = { requests = emptyList(); refreshAccess() }, enabled = !busy) {
+                                Text("နောက်သို့ / Back")
+                            }
                         }
                         AccessPage.MEMBERS -> {
                             Text("အဖွဲ့ဝင်လျှောက်လွှာများ / Pending members")
@@ -124,6 +153,8 @@ class RescueAccessActivity : ComponentActivity() {
                     if (auth.staffUser != null) {
                         TextButton(onClick = {
                             auth.signOutStaff()
+                            requests = emptyList()
+                            approvedMember = null
                             message = null
                             page = AccessPage.LOGIN
                         }, enabled = !busy) { Text("ထွက်ရန် / Sign out") }
@@ -141,6 +172,20 @@ class RescueAccessActivity : ComponentActivity() {
                             }
                         },
                         dismissButton = { TextButton(onClick = { reviewDecision = null }) { Text("Cancel") } }
+                    )
+                }
+                acceptDecision?.takeIf { selected -> requests.any { it.id == selected.id } }?.let { request ->
+                    AlertDialog(
+                        onDismissRequest = { acceptDecision = null },
+                        title = { Text("တောင်းခံမှု လက်ခံမည်လား / Accept request?") },
+                        text = { Text(request.description) },
+                        confirmButton = { TextButton(onClick = {
+                            acceptDecision = null
+                            acceptRequest(request)
+                        }, enabled = !busy && page == AccessPage.QUEUE && requests.any { it.id == request.id }) {
+                            Text("လက်ခံရန် / Accept")
+                        } },
+                        dismissButton = { TextButton(onClick = { acceptDecision = null }) { Text("Cancel") } }
                     )
                 }
             }
@@ -180,6 +225,7 @@ class RescueAccessActivity : ComponentActivity() {
                 StaffAccess.Denied -> page = AccessPage.DENIED
                 StaffAccess.PlatformAdmin -> page = AccessPage.PLATFORM
                 is StaffAccess.Approved -> {
+                    approvedMember = access.member
                     approvedOrganization = access.organization.name
                     managedOrganization = access.organization.id
                     canManageMembers = access.member.role == MemberRole.ORGANIZATION_ADMIN
@@ -187,6 +233,46 @@ class RescueAccessActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun loadRequests(assigned: Boolean, notice: String? = null) {
+        val member = approvedMember ?: return
+        if (auth.staffUser?.uid != member.uid) return
+        requests = emptyList()
+        showAssigned = assigned
+        page = AccessPage.QUEUE
+        busy = true
+        message = notice
+        val task = if (assigned) auth.rescueRequests.assigned(member.organizationId)
+            else auth.rescueRequests.pending()
+        task.addOnCompleteListener(this) { result ->
+            busy = false
+            if (result.isSuccessful) requests = result.result
+            else message = "တောင်းခံမှုများ မရရှိပါ / Could not load requests. Check access and connection."
+        }
+    }
+
+    private fun acceptRequest(request: RescueRequest) {
+        val member = approvedMember ?: return
+        if (busy || auth.staffUser?.uid != member.uid) return
+        busy = true
+        requests = emptyList()
+        auth.rescueRequests.accept(request.id, member).addOnCompleteListener(this) { result ->
+            val accepted = result.isSuccessful && result.result
+            if (accepted) loadRequests(true)
+            else loadRequests(false, "လက်ခံမှု မအောင်မြင်ပါ / Request unavailable. It may have been accepted by another responder, cancelled, or access may have changed.")
+        }
+    }
+
+    override fun onStop() {
+        requests = emptyList()
+        acceptDecision = null
+        super.onStop()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (page == AccessPage.QUEUE) loadRequests(showAssigned)
     }
 
     private fun loadOrganizations() {
@@ -243,6 +329,35 @@ class RescueAccessActivity : ComponentActivity() {
             busy = false
             if (result.isSuccessful) showMembers()
             else message = "Review failed. Refresh the membership list and try again."
+        }
+    }
+}
+
+@Composable
+private fun RescueRequestCard(request: RescueRequest, canAccept: Boolean, accept: () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(request.emergencyType ?: "မသိရသေးပါ / Unknown emergency",
+                style = MaterialTheme.typography.titleMedium)
+            Text(request.description)
+            Text("အခြေအနေ / Status: ${request.status}")
+            Text("လူဦးရေ / People: ${request.people ?: "—"}")
+            val labels = mapOf("children" to "ကလေး / Children", "adults" to "လူကြီး / Adults",
+                "elderly" to "သက်ကြီး / Elders", "men" to "အမျိုးသား / Men", "women" to "အမျိုးသမီး / Women")
+            labels.forEach { (key, label) -> request.groups[key]?.let { Text("$label: $it") } }
+            request.location?.let { Text("တည်နေရာ / Location: $it") }
+            request.gps?.let {
+                Text("GPS: ${it["latitude"]}, ${it["longitude"]} (±${it["accuracyMeters"]} m)")
+            }
+            request.transcript?.takeIf { it != request.description }?.let {
+                Text("မူရင်းစာသား / Original transcript", style = MaterialTheme.typography.labelLarge)
+                Text(it)
+            }
+            if (request.createdAt > 0) Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(request.createdAt)),
+                style = MaterialTheme.typography.bodySmall)
+            if (canAccept) Button(onClick = accept, modifier = Modifier.fillMaxWidth()) {
+                Text("လက်ခံရန် / Accept request")
+            }
         }
     }
 }

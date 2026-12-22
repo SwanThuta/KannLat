@@ -105,6 +105,19 @@ service cloud.firestore {
         d.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
         d.updatedAt == request.time;
     }
+    function acceptSos() {
+      let d = request.resource.data;
+      return activeResponder() &&
+        resource.data.status == 'PENDING' &&
+        resource.data.assignedOrganizationId == null &&
+        resource.data.assignedMemberUid == null &&
+        d.status == 'ACCEPTED' &&
+        d.assignedOrganizationId == ownOrg() &&
+        d.assignedMemberUid == request.auth.uid &&
+        d.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'assignedOrganizationId', 'assignedMemberUid', 'updatedAt']) &&
+        d.updatedAt == request.time;
+    }
     function responderCanReadSos() {
       return activeResponder() && (resource.data.status == 'PENDING' ||
         (resource.data.assignedOrganizationId != null && resource.data.assignedOrganizationId == ownOrg()));
@@ -219,7 +232,7 @@ service cloud.firestore {
       allow list: if (publicUser() && resource.data.ownerUid == request.auth.uid) ||
         platformAdmin() || responderCanReadSos();
       allow create: if createSos(id);
-      allow update: if cancelSos();
+      allow update: if cancelSos() || acceptSos();
     }
     match /organizationRequests/{uid} {
       allow read: if platformAdmin() || (staff() && request.auth.uid == uid);

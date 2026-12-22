@@ -61,7 +61,7 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 | 2 | Authentication, onboarding, roles and Security Rules | Onboarding and access management implemented and locally tested. Device testing and cloud deployment remain. |
 | 3 | Compose public SOS UI, recording service abstraction and review | Implemented and tested for local draft review. Burmese phone transcription passed in a user-reported test. |
 | 4 | Durable SOS upload, retry, status tracking and duplicate prevention | Complete. Integration testing reported complete by the user. |
-| 5 | Android rescue mode, organization management and atomic acceptance | Pending |
+| 5 | Android rescue mode, organization management and atomic acceptance | Queue and acceptance implemented locally. Response updates and flagging pending. |
 | 6 | React platform admin portal and suspicious-report review | Pending |
 | 7 | Emulator, security, concurrency, offline and device tests | Pending |
 | 8 | Firebase and web deployment, Android release and production verification | Planned. See [deployment plan](deployment.md). |
@@ -109,9 +109,16 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 - Ambiguous group suggestions are left for manual review. Physical voice testing and cloud deployment remain pending.
 - Python regression tests, Android unit tests and builds, and Firebase rules tests passed. The Android emulator displayed the child and elder counts and uploaded them to local Firestore with total 2.
 
+## Phase 5 milestones 1–2
+
+- Added the [rescue-mode plan](rescue-mode.md), transaction-based acceptance and matching Firestore authorization.
+- Approved staff can open a pending queue and their organization's assignment list. The basic Android screen shows the report, people breakdown, location and original transcript, with confirmation before accepting.
+- The Firebase emulator test passed concurrent acceptance by two eligible organizations, unauthorized acceptance rejection, immutable report content and assignment isolation.
+- Android debug build and unit tests passed. The rescue queue and acceptance UI still need a test with signed-in staff on an emulator or physical phone.
+
 ## Known limitations
 
-- Rescue response and acceptance workflows remain for Phase 5. Cloud deployment remains unverified.
+- Response status updates and suspicious-report flagging remain for Phase 5. Cloud deployment remains unverified.
 - Model assets total roughly 450 MiB before packaging. Memory use, first-use storage, latency and transcription under noise still need broader physical-device validation.
 - Anonymous accounts may be lost when app data is cleared. Session handling between public and rescue modes needs design and testing.
 - Trusted administrator provisioning and retention policy remain to be decided.

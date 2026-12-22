@@ -47,6 +47,7 @@ class KannLatAuthService(context: Context) {
         }
     }
     val roles = RoleRepository(staffApp)
+    val rescueRequests = RescueRequestRepository(staffApp)
     val publicUser: FirebaseUser? get() = publicAuth.currentUser
     val staffUser: FirebaseUser? get() = staffAuth.currentUser
 

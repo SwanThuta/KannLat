@@ -132,11 +132,34 @@ await expect(await commit(owner.token, [cancel]), 403, "cancel cannot repeat");
 await expect(await read(owner.token, id), 200, "owner reads cancelled request");
 await expect(await read(responder.token, id), 403, "cancelled request leaves queue");
 
-// Simulate a future assigned request through the emulator's trusted test identity.
-await expect(await commit("owner", [write(`sosRequests/${id}`, {
-  status: "ACCEPTED", assignedOrganizationId: orgA, assignedMemberUid: responder.uid,
-}, ["updatedAt"], true)]), 200, "seed assignment");
-await expect(await read(responder.token, id), 200, "assigned organization reads");
-await expect(await read(otherResponder.token, id), 403, "other organization cannot read assignment");
-await expect(await commit(owner.token, [cancel]), 403, "owner cannot cancel accepted request");
-console.log("SOS submission validation, ownership, duplicate IDs, reads and cancellation passed.");
+const raceId = `${owner.uid}_${randomUUID()}`;
+await expect(await commit(owner.token, [create(raceId, withGroups)]), 200, "create assignment candidate");
+const accept = (docId, member, org, extra = {}) => write(`sosRequests/${docId}`, {
+  status: "ACCEPTED", assignedOrganizationId: org, assignedMemberUid: member.uid, ...extra,
+}, ["updatedAt"], true);
+await expect(await commit(pending.token, [accept(raceId, pending, orgA)]), 403, "pending cannot accept");
+await expect(await commit(suspended.token, [accept(raceId, suspended, orgSuspended)]), 403, "suspended organization cannot accept");
+await expect(await commit(owner.token, [accept(raceId, owner, orgA)]), 403, "public user cannot accept");
+await expect(await commit(responder.token, [accept(raceId, responder, orgB)]), 403, "cannot assign another organization");
+await expect(await commit(responder.token, [accept(raceId, otherResponder, orgA)]), 403, "cannot assign another member");
+await expect(await commit(responder.token, [accept(raceId, responder, orgA, { description: "Tampered" })]), 403, "acceptance preserves report");
+await expect(await commit(responder.token, [accept(id, responder, orgA)]), 403, "cancelled request cannot be accepted");
+const racers = [[responder, orgA], [otherResponder, orgB]];
+const results = await Promise.all(racers.map(([member, org]) =>
+  commit(member.token, [accept(raceId, member, org)])));
+assert.equal(results.filter(r => r.status === 200).length, 1, "exactly one acceptance wins");
+assert.equal(results.filter(r => r.status === 403).length, 1, "second acceptance denied");
+const winner = results.findIndex(r => r.status === 200);
+const [winningMember, winningOrg] = racers[winner];
+const [losingMember] = racers[1 - winner];
+await expect(await read(winningMember.token, raceId), 200, "assigned organization reads");
+await expect(await read(losingMember.token, raceId), 403, "other organization cannot read assignment");
+await expect(await query(winningMember.token, "assignedOrganizationId", winningOrg), 200, "assigned organization query");
+const assignedResponse = await read(owner.token, raceId);
+await expect(assignedResponse, 200, "owner reads accepted request");
+const assignedFields = (await assignedResponse.json()).fields;
+assert.equal(assignedFields.status.stringValue, "ACCEPTED");
+assert.equal(assignedFields.assignedMemberUid.stringValue, winningMember.uid);
+assert.equal(assignedFields.assignedOrganizationId.stringValue, winningOrg);
+await expect(await commit(owner.token, [write(`sosRequests/${raceId}`, { status: "CANCELLED" }, ["updatedAt"], true)]), 403, "owner cannot cancel accepted request");
+console.log("SOS submission, authorization, cancellation and concurrent acceptance passed.");

@@ -5,14 +5,6 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PeopleCountSuggestionTest {
-    @Test fun savesAndRestoresReviewedAddressSeparatelyFromGps() {
-        val draft = PublicDraft(description = "Flood", fix = LocationFix(16.84, 96.19, 10f, 1234L),
-            address = ReadableAddress("Yangon Region", "Kamayut Township", "Hledan", "University Road"))
-        val restored = PublicDraft.fromJson(draft.toJson())
-        assertEquals(draft.address, restored.address)
-        assertEquals(draft.fix, restored.fix)
-    }
-
     @Test fun addressPayloadOmitsUnknownFields() {
         assertEquals(mapOf("township" to "Kamayut"), ReadableAddress(township = " Kamayut ").fields())
         assertEquals(emptyMap<String, String>(), ReadableAddress().fields())

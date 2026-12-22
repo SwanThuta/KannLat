@@ -35,6 +35,66 @@ service cloud.firestore {
     function ownOrg() {
       return get(member(request.auth.uid)).data.organizationId;
     }
+    function publicUser() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+    function sos(id) {
+      return /databases/$(database)/documents/sosRequests/$(id);
+    }
+    // The UID prefix also permits the owner to check a missing request after an uncertain upload.
+    function publicRequestId(id) {
+      return publicUser() && request.auth.uid.matches('^[A-Za-z0-9]{1,128}$') &&
+        id.matches('^' + request.auth.uid + '_[A-Za-z0-9_-]{20,64}$');
+    }
+    function activeResponder() {
+      return staff() && exists(member(request.auth.uid)) &&
+        get(member(request.auth.uid)).data.role in ['RESCUE_MEMBER', 'ORGANIZATION_ADMIN'] &&
+        get(member(request.auth.uid)).data.verificationStatus == 'APPROVED' &&
+        get(member(request.auth.uid)).data.isActive == true &&
+        verifiedOrg(get(member(request.auth.uid)).data.organizationId);
+    }
+    function nullableText(value, maxLength) {
+      return value == null || (value is string && value.size() > 0 && value.size() <= maxLength);
+    }
+    function validGps(gps) {
+      return gps == null || (gps is map &&
+        gps.keys().hasOnly(['latitude', 'longitude', 'accuracyMeters', 'capturedAt']) &&
+        gps.keys().hasAll(['latitude', 'longitude', 'accuracyMeters', 'capturedAt']) &&
+        gps.latitude is number && gps.latitude >= -90 && gps.latitude <= 90 &&
+        gps.longitude is number && gps.longitude >= -180 && gps.longitude <= 180 &&
+        gps.accuracyMeters is number && gps.accuracyMeters >= 0 &&
+        gps.capturedAt is timestamp);
+    }
+    function createSos(id) {
+      let d = request.resource.data;
+      return publicRequestId(id) &&
+        d.keys().hasOnly(['schemaVersion', 'ownerUid', 'originalTranscript', 'description',
+          'emergencyType', 'peopleAffected', 'locationDescription', 'gps', 'status',
+          'reviewStatus', 'assignedOrganizationId', 'assignedMemberUid', 'createdAt', 'updatedAt']) &&
+        d.keys().hasAll(['schemaVersion', 'ownerUid', 'originalTranscript', 'description',
+          'emergencyType', 'peopleAffected', 'locationDescription', 'gps', 'status',
+          'reviewStatus', 'assignedOrganizationId', 'assignedMemberUid', 'createdAt', 'updatedAt']) &&
+        d.schemaVersion == 1 && d.ownerUid == request.auth.uid &&
+        nullableText(d.originalTranscript, 16000) &&
+        d.description is string && d.description.size() > 0 && d.description.size() <= 16000 &&
+        (d.emergencyType == null || d.emergencyType in ['flood', 'fire', 'earthquake', 'landslide', 'storm', 'other']) &&
+        (d.peopleAffected == null || (d.peopleAffected is int && d.peopleAffected >= 0 && d.peopleAffected <= 1000000)) &&
+        nullableText(d.locationDescription, 500) && validGps(d.gps) &&
+        d.status == 'PENDING' && d.reviewStatus == 'UNFLAGGED' &&
+        d.assignedOrganizationId == null && d.assignedMemberUid == null &&
+        d.createdAt == request.time && d.updatedAt == request.time;
+    }
+    function cancelSos() {
+      let d = request.resource.data;
+      return publicUser() && resource.data.ownerUid == request.auth.uid &&
+        resource.data.status == 'PENDING' && d.status == 'CANCELLED' &&
+        d.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        d.updatedAt == request.time;
+    }
+    function responderCanReadSos() {
+      return activeResponder() && (resource.data.status == 'PENDING' ||
+        (resource.data.assignedOrganizationId != null && resource.data.assignedOrganizationId == ownOrg()));
+    }
     function pendingMembership(uid) {
       let d = request.resource.data;
       return staff() && request.auth.uid == uid && !exists(application(uid)) &&
@@ -139,6 +199,13 @@ service cloud.firestore {
     }
     match /admins/{uid} {
       allow get: if staff() && request.auth.uid == uid;
+    }
+    match /sosRequests/{id} {
+      allow get: if publicRequestId(id) || platformAdmin() || responderCanReadSos();
+      allow list: if (publicUser() && resource.data.ownerUid == request.auth.uid) ||
+        platformAdmin() || responderCanReadSos();
+      allow create: if createSos(id);
+      allow update: if cancelSos();
     }
     match /organizationRequests/{uid} {
       allow read: if platformAdmin() || (staff() && request.auth.uid == uid);

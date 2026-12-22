@@ -60,7 +60,7 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 | 1 | Confirm architecture, Firebase project settings and local setup | Complete. |
 | 2 | Authentication, onboarding, roles and Security Rules | Onboarding and access management implemented and locally tested. Device testing and cloud deployment remain. |
 | 3 | Compose public SOS UI, recording service abstraction and review | Implemented and tested for local draft review. Burmese phone transcription passed in a user-reported test. |
-| 4 | Durable SOS upload, retry, status tracking and duplicate prevention | Pending |
+| 4 | Durable SOS upload, retry, status tracking and duplicate prevention | Milestone 1 implemented locally. Android submission, queue and history remain. |
 | 5 | Android rescue mode, organization management and atomic acceptance | Pending |
 | 6 | React platform admin portal and suspicious-report review | Pending |
 | 7 | Emulator, security, concurrency, offline and device tests | Pending |
@@ -77,6 +77,12 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 - A user reported good Burmese transcription accuracy on a physical Android phone. Noise and panic conditions were not tested.
 - Extractor keyword coverage may need further improvement. This remains follow-up work.
 - Physical-device GPS performance remains unverified.
+
+## Phase 4 milestone 1
+
+- Defined the [SOS document contract](sos-submission.md) and added Firestore rules for anonymous creation, owner history, authorized reads and pending cancellation.
+- The local Firebase emulator test passed for validation, ownership, concurrent duplicate IDs, access isolation and cancellation.
+- Android upload, durable retry and status UI remain for subsequent milestones. The rules have not been deployed to the cloud.
 
 ## Known limitations
 

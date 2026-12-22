@@ -92,4 +92,13 @@
     <string name="source">မူရင်းစာသားကို ထိန်းသိမ်းထားပါသည်။</string>
     <string name="submit_note">အင်တာနက်ချိတ်ဆက်ရသောအခါ သင့်အကြောင်းကြားချက်ကို KannLat သို့ ပို့ပါမည်။ ဖြစ်နိုင်ပါက ဒေသဆိုင်ရာ အရေးပေါ်ဝန်ဆောင်မှုများကို တိုက်ရိုက်ဆက်သွယ်ပါ။</string>
     <string name="people_review_note">မပို့မီ အကြံပြုထားသော လူဦးရေကို စစ်ဆေးပါ။ မသိပါက အလွတ်ထားနိုင်ပါသည်။</string>
+    <string name="people_groups">လူအုပ်စုအလိုက် အရေအတွက် (မဖြည့်လည်းရသည်)</string>
+    <string name="group_children">ကလေး</string>
+    <string name="group_adults">လူကြီး (သက်ကြီးရွယ်အို မပါ)</string>
+    <string name="group_elderly">သက်ကြီးရွယ်အို</string>
+    <string name="group_men">အမျိုးသား</string>
+    <string name="group_women">အမျိုးသမီး</string>
+    <string name="groups_invalid">အုပ်စုအရေအတွက်များသည် စုစုပေါင်းထက် မပိုရပါ။ အသက်နှင့် လိင်အုပ်စုများ ထပ်တူဖြစ်နိုင်ပါသည်။</string>
+    <string name="use_age_total">အသက်အုပ်စုများကို ပေါင်း၍ စုစုပေါင်းသတ်မှတ်ရန်</string>
+    <string name="use_gender_total">အမျိုးသားနှင့် အမျိုးသမီးကို ပေါင်း၍ စုစုပေါင်းသတ်မှတ်ရန်</string>
 </resources>

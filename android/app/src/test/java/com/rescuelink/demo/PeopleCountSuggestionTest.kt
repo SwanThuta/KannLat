@@ -26,4 +26,13 @@ class PeopleCountSuggestionTest {
         assertNull(normalizePeopleInput("12a"))
         assertNull(normalizePeopleInput("1000001"))
     }
+
+    @Test fun breakdownKeepsDimensionsSeparate() {
+        val groups = PeopleBreakdown(children = "1", adults = "1", elderly = "1", men = "1", women = "2")
+        assertEquals(3L, groups.ageSum())
+        assertEquals(3L, groups.genderSum())
+        org.junit.Assert.assertTrue(groups.fits(3))
+        org.junit.Assert.assertFalse(groups.fits(2))
+        org.junit.Assert.assertTrue(groups.fits(null))
+    }
 }

@@ -65,6 +65,8 @@ Suggested collections are `organizations`, `rescueMembers`, `admins`, `sosReques
 
 An SOS needs a stable request ID, owner UID, original transcript, reviewed description and structured fields, mentioned location, optional GPS coordinates with accuracy and capture timestamp, status, assignment IDs and server creation/update timestamps. Unknown values are null. A location mentioned in speech is distinct from the phone's GPS location. Preserve uncertainty and allow corrections.
 
+The review form may also record optional counts for children, adults excluding elders, elders, men and women. Age and gender counts are separate dimensions and can overlap. Preserve the reviewed breakdown with the total, and leave unknown groups unspecified.
+
 Response status follows `PENDING → ACCEPTED → RESPONDING → RESOLVED`. Cancellation uses `CANCELLED`. The owner can cancel while pending. Define the authorized cancellation and reassignment procedure for accepted requests before implementing it. Do not silently return a request to the queue.
 
 Review status is independent of response status and can be `UNFLAGGED`, `UNDER_REVIEW`, `CONFIRMED_FAKE` or `CLEARED`. Keep flag reasons, reviewer decisions and timestamps. A suspicious report remains available to eligible responders during review. Repeated reports or incomplete information alone cannot establish that a report is fake.

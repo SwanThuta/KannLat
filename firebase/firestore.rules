@@ -65,16 +65,30 @@ service cloud.firestore {
         gps.accuracyMeters is number && gps.accuracyMeters >= 0 &&
         gps.capturedAt is timestamp);
     }
+    function validGroupCount(groups, key) {
+      return groups.get(key, 0) is int && groups.get(key, 0) >= 0 && groups.get(key, 0) <= 1000000;
+    }
+    function validPeopleBreakdown(groups, total) {
+      return groups is map && groups.keys().hasOnly(['children', 'adults', 'elderly', 'men', 'women']) &&
+        validGroupCount(groups, 'children') && validGroupCount(groups, 'adults') &&
+        validGroupCount(groups, 'elderly') && validGroupCount(groups, 'men') && validGroupCount(groups, 'women') &&
+        groups.get('children', 0) + groups.get('adults', 0) + groups.get('elderly', 0) <= 1000000 &&
+        groups.get('men', 0) + groups.get('women', 0) <= 1000000 &&
+        (total == null || (groups.get('children', 0) + groups.get('adults', 0) + groups.get('elderly', 0) <= total &&
+          groups.get('men', 0) + groups.get('women', 0) <= total));
+    }
     function createSos(id) {
       let d = request.resource.data;
       return publicRequestId(id) &&
         d.keys().hasOnly(['schemaVersion', 'ownerUid', 'originalTranscript', 'description',
-          'emergencyType', 'peopleAffected', 'locationDescription', 'gps', 'status',
+          'emergencyType', 'peopleAffected', 'peopleBreakdown', 'locationDescription', 'gps', 'status',
           'reviewStatus', 'assignedOrganizationId', 'assignedMemberUid', 'createdAt', 'updatedAt']) &&
         d.keys().hasAll(['schemaVersion', 'ownerUid', 'originalTranscript', 'description',
           'emergencyType', 'peopleAffected', 'locationDescription', 'gps', 'status',
           'reviewStatus', 'assignedOrganizationId', 'assignedMemberUid', 'createdAt', 'updatedAt']) &&
-        d.schemaVersion == 1 && d.ownerUid == request.auth.uid &&
+        ((d.schemaVersion == 1 && !('peopleBreakdown' in d)) ||
+          (d.schemaVersion == 2 && 'peopleBreakdown' in d && validPeopleBreakdown(d.peopleBreakdown, d.peopleAffected))) &&
+        d.ownerUid == request.auth.uid &&
         nullableText(d.originalTranscript, 16000) &&
         d.description is string && d.description.size() > 0 && d.description.size() <= 16000 &&
         (d.emergencyType == null || d.emergencyType in ['flood', 'fire', 'earthquake', 'landslide', 'storm', 'other']) &&

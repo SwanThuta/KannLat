@@ -22,6 +22,7 @@ Store each request at `sosRequests/{id}` using `{anonymousUid}_{randomUUID}`. Ge
 | `description` | Reviewed string, 1–16,000 characters |
 | `emergencyType` | `flood`, `fire`, `earthquake`, `landslide`, `storm`, `other` or null |
 | `peopleAffected` | Integer from 0 to 1,000,000 or null |
+| `peopleBreakdown` | Required in schema version 2, a map of known integer counts for `children`, `adults` (excluding elders), `elderly`, `men`, and `women` |
 | `locationDescription` | String up to 500 characters or null |
 | `gps` | Null or a map with `latitude`, `longitude`, `accuracyMeters` and `capturedAt` |
 | `status` | `PENDING` |
@@ -30,6 +31,8 @@ Store each request at `sosRequests/{id}` using `{anonymousUid}_{randomUUID}`. Ge
 | `createdAt`, `updatedAt` | Server timestamps |
 
 GPS latitude and longitude are numeric and bounded to valid coordinates. Accuracy is nonnegative and capture time is a Firestore timestamp from the device. A spoken or typed location description remains separate from GPS. Unknown values are null. Audio stays on the device.
+
+Version 1 reports omit `peopleBreakdown` and remain supported. Version 2 requires the map and omits unknown group keys. Age counts and gender counts are separate dimensions. Each dimension's sum must fit within the total when provided, and the two dimensions must never be added together. Reviewers can edit suggestions or leave groups unknown.
 
 ## Access and lifecycle
 

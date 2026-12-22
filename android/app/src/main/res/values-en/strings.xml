@@ -92,4 +92,13 @@
     <string name="invalid_count">Enter a non-negative whole number.</string>
     <string name="source">The original transcript is kept.</string>
     <string name="people_review_note">Check the suggested count before submitting. Leave blank if unknown.</string>
+    <string name="people_groups">People breakdown (optional)</string>
+    <string name="group_children">Children</string>
+    <string name="group_adults">Adults excluding elders</string>
+    <string name="group_elderly">Elders</string>
+    <string name="group_men">Men</string>
+    <string name="group_women">Women</string>
+    <string name="groups_invalid">Each breakdown must fit within the total. Age and gender counts may overlap.</string>
+    <string name="use_age_total">Use age-group sum as total</string>
+    <string name="use_gender_total">Use men and women sum as total</string>
 </resources>

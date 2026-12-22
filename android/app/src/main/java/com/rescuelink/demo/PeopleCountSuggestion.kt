@@ -40,3 +40,31 @@ internal fun normalizePeopleInput(value: String): String? {
     val digits = value.map { it.digitToIntOrNull() ?: return null }.joinToString("")
     return digits.takeIf { it.length <= 7 && (it.toIntOrNull() ?: Int.MAX_VALUE) <= 1_000_000 }
 }
+
+internal fun suggestedBreakdown(result: JSONObject): PeopleBreakdown {
+    val groups = result.optJSONObject("people_breakdown") ?: return PeopleBreakdown()
+    if (groups.optBoolean("needs_review", true)) return PeopleBreakdown()
+    fun value(key: String): String = if (groups.isNull(key)) "" else
+        groups.optInt(key, -1).takeIf { it in 0..1_000_000 }?.toString().orEmpty()
+    return PeopleBreakdown(value("children"), value("adults"), value("elderly"),
+        value("men"), value("women"))
+}
+
+internal fun suggestedTotal(result: JSONObject, groups: PeopleBreakdown): String {
+    val evidence = result.optJSONObject("people_breakdown")
+    if (evidence?.optBoolean("needs_review", true) == true) return ""
+    val explicit = if (result.optString("count_source") == "explicit_total" && !result.isNull("total_people"))
+        result.optInt("total_people", -1).takeIf { it in 0..1_000_000 }?.toLong() else null
+    if (explicit != null) return explicit.takeIf { groups.fits(it) }?.toString().orEmpty()
+    val age = groups.fields().keys.any { it in setOf("children", "adults", "elderly") }
+    val anyGender = groups.men.isNotBlank() || groups.women.isNotBlank()
+    // The two dimensions can describe overlapping or additional people.
+    if (age && anyGender) return ""
+    val gender = groups.men.isNotBlank() && groups.women.isNotBlank()
+    if (age || gender) {
+        val total = maxOf(groups.ageSum(), groups.genderSum())
+        return total.takeIf { it <= 1_000_000 }?.toString().orEmpty()
+    }
+    if (groups.fields().isNotEmpty()) return ""
+    return suggestedPeopleCount(result)?.toString().orEmpty()
+}

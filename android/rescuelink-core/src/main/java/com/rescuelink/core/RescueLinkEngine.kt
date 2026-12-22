@@ -11,9 +11,15 @@ class RescueLinkEngine(context: Context) {
     private val app = context.applicationContext
     private val asr = NaraSarTranscriber(app)
 
+    fun analyzeReviewText(text: String): JSONObject = analyzeTextInternal(text, null, null, null, "auto", true)
+
     @JvmOverloads
     fun analyzeText(text: String, location: String? = null, latitude: Double? = null,
-                    longitude: Double? = null, encoding: String = "auto"): JSONObject {
+                    longitude: Double? = null, encoding: String = "auto"): JSONObject =
+        analyzeTextInternal(text, location, latitude, longitude, encoding, false)
+
+    private fun analyzeTextInternal(text: String, location: String?, latitude: Double?,
+                                    longitude: Double?, encoding: String, breakdown: Boolean): JSONObject {
         require(text.isNotBlank()) { "Enter a message." }
         require((latitude == null) == (longitude == null)) { "Provide both GPS coordinates." }
         require(encoding == "auto" || encoding == "unicode") {
@@ -26,6 +32,7 @@ class RescueLinkEngine(context: Context) {
                 put("gps_coordinates", JSONObject().put("latitude", latitude).put("longitude", longitude))
             }
             put("encoding", encoding)
+            put("include_people_breakdown", breakdown)
         }
         synchronized(pythonLock) {
             if (!Python.isStarted()) Python.start(AndroidPlatform(app))

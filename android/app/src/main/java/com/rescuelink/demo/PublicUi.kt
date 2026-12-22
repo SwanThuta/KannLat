@@ -176,7 +176,7 @@ internal fun PublicApp(
                         PublicPage.WRITE -> {
                             SectionTitle(s(R.string.type_title))
                             OutlinedTextField(draft.description, {
-                                onDraft(draft.copy(description = it, emergencyType = "", people = ""))
+                                onDraft(draft.copy(description = it, emergencyType = "", people = "", breakdown = PeopleBreakdown()))
                             }, Modifier.fillMaxWidth(), label = { Text(s(R.string.description)) },
                                 placeholder = { Text(s(R.string.description_hint)) }, minLines = 5)
                             if (draft.originalTranscript.isNotBlank()) {
@@ -214,6 +214,34 @@ internal fun PublicApp(
                                 label = { Text(s(R.string.people)) }, singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                             Text(s(R.string.people_review_note), style = MaterialTheme.typography.bodySmall)
+                            Text(s(R.string.people_groups), style = MaterialTheme.typography.titleMedium)
+                            val groups = draft.breakdown
+                            val groupFields = listOf(
+                                Triple(R.string.group_children, groups.children) { v: String -> groups.copy(children = v) },
+                                Triple(R.string.group_adults, groups.adults) { v: String -> groups.copy(adults = v) },
+                                Triple(R.string.group_elderly, groups.elderly) { v: String -> groups.copy(elderly = v) },
+                                Triple(R.string.group_men, groups.men) { v: String -> groups.copy(men = v) },
+                                Triple(R.string.group_women, groups.women) { v: String -> groups.copy(women = v) }
+                            )
+                            groupFields.forEach { (label, value, update) ->
+                                OutlinedTextField(value, { input ->
+                                    normalizePeopleInput(input)?.let { onDraft(draft.copy(breakdown = update(it))) }
+                                }, Modifier.fillMaxWidth(), label = { Text(s(label)) }, singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                            }
+                            if (listOf(groups.children, groups.adults, groups.elderly).any { it.isNotBlank() } &&
+                                groups.ageSum() <= 1_000_000) {
+                                TextButton(onClick = { onDraft(draft.copy(people = groups.ageSum().toString())) }) {
+                                    Text(s(R.string.use_age_total))
+                                }
+                            }
+                            if (groups.men.isNotBlank() && groups.women.isNotBlank() && groups.genderSum() <= 1_000_000) {
+                                TextButton(onClick = { onDraft(draft.copy(people = groups.genderSum().toString())) }) {
+                                    Text(s(R.string.use_gender_total))
+                                }
+                            }
+                            val groupsValid = groups.fits(draft.people.toLongOrNull())
+                            if (!groupsValid) Text(s(R.string.groups_invalid), color = MaterialTheme.colorScheme.error)
                             OutlinedTextField(draft.location, { onDraft(draft.copy(location = it)) }, Modifier.fillMaxWidth(),
                                 label = { Text(s(R.string.location)) }, minLines = 2)
                             val fix = draft.fix
@@ -230,7 +258,7 @@ internal fun PublicApp(
                             }
                             Text(s(R.string.draft_notice), style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            val validCount = draft.people.isBlank() || (draft.people.toIntOrNull()?.let { it >= 0 } == true)
+                            val validCount = groupsValid && (draft.people.isBlank() || (draft.people.toIntOrNull()?.let { it >= 0 } == true))
                             if (!validCount) Text(s(R.string.invalid_count), color = MaterialTheme.colorScheme.error)
                             Button(onClick = { if (savedDraft == null) onSave() else replaceDialog = true },
                                 enabled = draft.description.isNotBlank() && validCount,

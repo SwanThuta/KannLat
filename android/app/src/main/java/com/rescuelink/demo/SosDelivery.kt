@@ -19,6 +19,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
 import com.kannlat.app.auth.KannLatAuthService
+import org.json.JSONObject
 import java.util.Date
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
@@ -103,7 +104,7 @@ internal class SosRemote(context: Context) {
 }
 
 private fun PublicDraft.toPayload(uid: String): Map<String, Any?> = mapOf(
-    "schemaVersion" to 1L, "ownerUid" to uid,
+    "schemaVersion" to if (breakdown.fields().isEmpty()) 1L else 2L, "ownerUid" to uid,
     "originalTranscript" to originalTranscript.takeIf { it.isNotBlank() },
     "description" to description.trim(),
     "emergencyType" to emergencyType.takeIf { it.isNotBlank() },
@@ -113,7 +114,8 @@ private fun PublicDraft.toPayload(uid: String): Map<String, Any?> = mapOf(
         "latitude" to it.latitude, "longitude" to it.longitude,
         "accuracyMeters" to it.accuracy.toDouble(), "capturedAt" to Timestamp(Date(it.capturedAt))
     ) }
-)
+) + if (breakdown.fields().isEmpty()) emptyMap() else
+    mapOf("peopleBreakdown" to breakdown.fields().mapValues { it.value.toLong() })
 
 private fun DocumentSnapshot.toDraft(): PublicDraft {
     val gps = get("gps") as? Map<*, *>
@@ -126,7 +128,8 @@ private fun DocumentSnapshot.toDraft(): PublicDraft {
     }
     return PublicDraft(getString("description").orEmpty(), getString("originalTranscript").orEmpty(),
         getString("locationDescription").orEmpty(), getString("emergencyType").orEmpty(),
-        getLong("peopleAffected")?.toString().orEmpty(), fix)
+        getLong("peopleAffected")?.toString().orEmpty(), fix,
+        PeopleBreakdown.fromJson((get("peopleBreakdown") as? Map<*, *>)?.let { JSONObject(it) }))
 }
 
 class SosUploadWorker(context: Context, params: WorkerParameters) : Worker(context, params) {

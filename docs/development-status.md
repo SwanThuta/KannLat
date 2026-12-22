@@ -102,6 +102,13 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 - The Android review form now suggests clear reported group sizes and age-group estimates when the extractor has no explicit total. Conflicting, approximate and health-subgroup-only counts remain blank for manual entry. The sender can edit every suggestion.
 - Android unit tests and Burmese and English extractor regression tests passed. The emulator review form filled 5 for “Five people are trapped.” Physical voice testing remains pending.
 
+## People breakdown review
+
+- Added editable optional age and gender counts to the Android review form and an offline extractor for counted English and Burmese group terms.
+- New SOS records with a breakdown use schema version 2. Version 1 remains supported. Rules validate each dimension against the total without adding age and gender together.
+- Ambiguous group suggestions are left for manual review. Physical voice testing and cloud deployment remain pending.
+- Python regression tests, Android unit tests and builds, and Firebase rules tests passed. The Android emulator displayed the child and elder counts and uploaded them to local Firestore with total 2.
+
 ## Known limitations
 
 - Rescue response and acceptance workflows remain for Phase 5. Cloud deployment remains unverified.

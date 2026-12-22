@@ -178,15 +178,17 @@ class MainActivity : ComponentActivity() {
         busy = true
         notice = null
         analysisWorker.execute {
-            val result = runCatching { engine.analyzeText(current.description) }.getOrNull()
+            val result = runCatching { engine.analyzeReviewText(current.description) }.getOrNull()
             runOnUiThread {
                 if (isDestroyed || generation != reviewGeneration) return@runOnUiThread
                 busy = false
                 val type = result?.optString("disaster_type")?.takeUnless { it.isBlank() || it == "other" }
-                val people = result?.let(::suggestedPeopleCount)?.toString()
+                val groups = result?.let(::suggestedBreakdown) ?: PeopleBreakdown()
+                val people = result?.let { suggestedTotal(it, groups) }.orEmpty()
                 val location = result?.takeUnless { it.isNull("descriptive_location") }?.optString("descriptive_location")
                 draft = current.copy(emergencyType = current.emergencyType.ifBlank { type ?: "" },
-                    people = current.people.ifBlank { people ?: "" },
+                    people = current.people.ifBlank { people },
+                    breakdown = if (current.breakdown.fields().isEmpty()) groups else current.breakdown,
                     location = current.location.ifBlank { location ?: "" })
                 page = PublicPage.REVIEW
                 if (result == null) notice = R.string.extract_failed
@@ -212,7 +214,8 @@ class MainActivity : ComponentActivity() {
         val count = draft.people.toLongOrNull()
         if (draft.description.isBlank() || draft.description.length > 16000 ||
             draft.originalTranscript.length > 16000 || draft.location.length > 500 ||
-            (draft.people.isNotBlank() && (count == null || count !in 0..1000000))) {
+            (draft.people.isNotBlank() && (count == null || count !in 0..1000000)) ||
+            !draft.breakdown.fits(count)) {
             notice = R.string.submit_error
             return
         }

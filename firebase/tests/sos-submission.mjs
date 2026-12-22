@@ -84,6 +84,20 @@ const data = {
   status: "PENDING", reviewStatus: "UNFLAGGED", assignedOrganizationId: null, assignedMemberUid: null,
 };
 const create = (docId, body) => write(`sosRequests/${docId}`, body, ["createdAt", "updatedAt"]);
+const withGroups = { ...data, schemaVersion: 2, peopleAffected: 3,
+  peopleBreakdown: { children: 1, adults: 1, elderly: 1, men: 1, women: 2 } };
+for (const [body, expected] of [
+  [withGroups, 200],
+  [{ ...withGroups, peopleBreakdown: { children: -1 } }, 403],
+  [{ ...withGroups, peopleBreakdown: { children: 4 } }, 403],
+  [{ ...withGroups, peopleBreakdown: { men: 2, women: 2 } }, 403],
+  [{ ...withGroups, peopleBreakdown: { unknown: 1 } }, 403],
+  [{ ...withGroups, schemaVersion: 1 }, 403],
+  [{ ...data, schemaVersion: 2 }, 403],
+]) {
+  const groupId = `${owner.uid}_${randomUUID()}`;
+  await expect(await commit(owner.token, [create(groupId, body)]), expected, "group breakdown validation");
+}
 await expect(await read(owner.token, id), 404, "owner may check missing request");
 await expect(await read(stranger.token, id), 403, "stranger cannot check another owner's request");
 await expect(await commit(stranger.token, [create(id, data)]), 403, "wrong owner");

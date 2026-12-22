@@ -126,6 +126,14 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 
 ## Known limitations
 
+## Location address capture
+
+- Started on `feature/location-reverse-geocoding`, based on `phase-5-rescue-mode`.
+- Added best-effort Android reverse geocoding after GPS capture. Results are suggestions; region, township, ward and street stay editable, and unavailable values remain blank for manual entry.
+- Requests Burmese and English locale results when the Android Geocoder supports them. GPS remains separate with accuracy and capture time. The reviewed address persists in drafts, queued SOS records and Firestore, and appears prominently in rescue request details.
+- Firestore rules validate the optional address map while accepting older requests without it. Cloud rules have not been deployed.
+- Build/tests and device verification remain pending environment checks. Myanmar geocoder coverage and locale quality are not guaranteed.
+
 - The final rescue-mode UI and integrated staff workflow need device verification. Cloud deployment remains unverified.
 - Model assets total roughly 450 MiB before packaging. Memory use, first-use storage, latency and transcription under noise still need broader physical-device validation.
 - Anonymous accounts may be lost when app data is cleared. Session handling between public and rescue modes needs design and testing.

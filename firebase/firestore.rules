@@ -65,6 +65,14 @@ service cloud.firestore {
         gps.accuracyMeters is number && gps.accuracyMeters >= 0 &&
         gps.capturedAt is timestamp);
     }
+    function validLocationAddress(address) {
+      return address == null || (address is map &&
+        address.keys().hasOnly(['region', 'township', 'ward', 'street']) &&
+        nullableText(address.get('region', null), 200) &&
+        nullableText(address.get('township', null), 200) &&
+        nullableText(address.get('ward', null), 200) &&
+        nullableText(address.get('street', null), 200));
+    }
     function validGroupCount(groups, key) {
       return groups.get(key, 0) is int && groups.get(key, 0) >= 0 && groups.get(key, 0) <= 1000000;
     }
@@ -81,7 +89,7 @@ service cloud.firestore {
       let d = request.resource.data;
       return publicRequestId(id) &&
         d.keys().hasOnly(['schemaVersion', 'ownerUid', 'originalTranscript', 'description',
-          'emergencyType', 'peopleAffected', 'peopleBreakdown', 'locationDescription', 'gps', 'status',
+          'emergencyType', 'peopleAffected', 'peopleBreakdown', 'locationDescription', 'locationAddress', 'gps', 'status',
           'reviewStatus', 'assignedOrganizationId', 'assignedMemberUid', 'createdAt', 'updatedAt']) &&
         d.keys().hasAll(['schemaVersion', 'ownerUid', 'originalTranscript', 'description',
           'emergencyType', 'peopleAffected', 'locationDescription', 'gps', 'status',
@@ -93,7 +101,7 @@ service cloud.firestore {
         d.description is string && d.description.size() > 0 && d.description.size() <= 16000 &&
         (d.emergencyType == null || d.emergencyType in ['flood', 'fire', 'earthquake', 'landslide', 'storm', 'other']) &&
         (d.peopleAffected == null || (d.peopleAffected is int && d.peopleAffected >= 0 && d.peopleAffected <= 1000000)) &&
-        nullableText(d.locationDescription, 500) && validGps(d.gps) &&
+        nullableText(d.locationDescription, 500) && validLocationAddress(d.get('locationAddress', null)) && validGps(d.gps) &&
         d.status == 'PENDING' && d.reviewStatus == 'UNFLAGGED' &&
         d.assignedOrganizationId == null && d.assignedMemberUid == null &&
         d.createdAt == request.time && d.updatedAt == request.time;

@@ -513,6 +513,11 @@ private fun RescueRequestCard(request: RescueRequest, canAccept: Boolean, canAdv
             val labels = mapOf("children" to R.string.group_children, "adults" to R.string.group_adults,
                 "elderly" to R.string.group_elderly, "men" to R.string.group_men, "women" to R.string.group_women)
             labels.forEach { (key, label) -> request.groups[key]?.let { Text("${stringResource(label)} · $it") } }
+            val address = listOf("region", "township", "ward", "street")
+                .mapNotNull { request.locationAddress[it]?.takeIf(String::isNotBlank) }
+                .joinToString(", ")
+            if (address.isNotBlank()) Text(stringResource(R.string.rescue_address, address),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             request.location?.let { Text(stringResource(R.string.rescue_location, it)) }
             request.gps?.let {
                 Text("GPS: ${it["latitude"]}, ${it["longitude"]} (±${it["accuracyMeters"]} m)")

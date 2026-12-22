@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.location.Location
+import android.location.Address
+import android.location.Geocoder
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
@@ -94,7 +96,8 @@ class MainActivity : ComponentActivity() {
                 onPage = ::navigate, onDraft = { draft = it }, onRecord = ::requestRecording,
                 onStop = { recorder.stop() }, onReview = ::review,
                 onCancelWork = ::continueTyping,
-                onLocation = ::requestLocation, onRemoveLocation = { draft = draft.copy(fix = null) },
+                onLocation = ::requestLocation,
+                onRemoveLocation = { draft = draft.copy(fix = null, address = ReadableAddress()) },
                 onSave = ::saveDraft, onOpen = { savedDraft?.let { draft = it; navigate(PublicPage.REVIEW) } },
                 onSubmit = ::submit, onRefresh = ::refreshHistory, onRetry = ::retry,
                 onCancelRequest = ::cancelRequest, onHistoryBack = { navigate(historyReturn) },
@@ -342,8 +345,40 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyLocation(location: Location) {
-        draft = draft.copy(fix = LocationFix(location.latitude, location.longitude, location.accuracy, location.time))
+        val fix = LocationFix(location.latitude, location.longitude, location.accuracy, location.time)
+        draft = draft.copy(fix = fix, address = ReadableAddress())
         stopLocation()
+        // Geocoder is network/provider dependent. Empty results leave editable manual fields blank.
+        worker.execute {
+            val suggestion = runCatching {
+                if (!Geocoder.isPresent()) null else {
+                    val primary = Geocoder(this, Locale.forLanguageTag(language))
+                        .getFromLocation(fix.latitude, fix.longitude, 1)?.firstOrNull()
+                    val alternateTag = if (language == "my") "en" else "my"
+                    val alternate = Geocoder(this, Locale.forLanguageTag(alternateTag))
+                        .getFromLocation(fix.latitude, fix.longitude, 1)?.firstOrNull()
+                    mergeAddressSuggestions(primary?.toReadableAddress(), alternate?.toReadableAddress())
+                }
+            }.getOrNull()
+            runOnUiThread {
+                if (!isDestroyed && draft.fix == fix && suggestion != null) draft = draft.copy(address = suggestion)
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun Address.toReadableAddress(): ReadableAddress = ReadableAddress(
+        region = adminArea.orEmpty(), township = locality.orEmpty(),
+        ward = subLocality.orEmpty(), street = thoroughfare.orEmpty()
+    )
+
+    private fun mergeAddressSuggestions(primary: ReadableAddress?, alternate: ReadableAddress?): ReadableAddress {
+        fun merge(first: String, second: String): String = listOf(first.trim(), second.trim())
+            .filter { it.isNotBlank() }.distinct().joinToString(" / ")
+        val a = primary ?: ReadableAddress()
+        val b = alternate ?: ReadableAddress()
+        return ReadableAddress(merge(a.region, b.region), merge(a.township, b.township),
+            merge(a.ward, b.ward), merge(a.street, b.street))
     }
 
     private fun stopLocation() {

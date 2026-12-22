@@ -80,6 +80,7 @@ const id = `${owner.uid}_${randomUUID()}`;
 const data = {
   schemaVersion: 1, ownerUid: owner.uid, originalTranscript: null, description: "Water has entered our home.",
   emergencyType: "flood", peopleAffected: null, locationDescription: "Village school",
+  locationAddress: { region: "ရန်ကုန်တိုင်းဒေသကြီး / Yangon Region", township: "ကမာရွတ်မြို့နယ် / Kamayut Township" },
   gps: { latitude: 16.8, longitude: 96.15, accuracyMeters: 12.5, capturedAt: new Date() },
   status: "PENDING", reviewStatus: "UNFLAGGED", assignedOrganizationId: null, assignedMemberUid: null,
 };
@@ -107,6 +108,8 @@ for (const changes of [
   { assignedOrganizationId: orgA }, { description: "" }, { extra: true },
   { peopleAffected: -1 }, { emergencyType: "invalid" },
   { gps: { ...data.gps, latitude: 91 } }, { gps: { ...data.gps, accuracyMeters: -1 } },
+  { locationAddress: { township: "Kamayut", invented: true } },
+  { locationAddress: { ward: "x".repeat(201) } },
 ]) {
   const testId = `${owner.uid}_${randomUUID()}`;
   await expect(await commit(owner.token, [create(testId, { ...data, ...changes })]), 403, "invalid create");

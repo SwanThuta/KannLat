@@ -11,6 +11,7 @@ import android.location.LocationManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,11 +24,12 @@ import com.rescuelink.core.RescueLinkEngine
 import java.util.Locale
 import java.util.concurrent.Executors
 
-internal enum class PublicPage { HOME, SETTINGS, WRITE, RECORD, REVIEW }
+internal enum class PublicPage { HOME, SETTINGS, WRITE, RECORD, REVIEW, HISTORY }
 
 class MainActivity : ComponentActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private val analysisWorker = Executors.newSingleThreadExecutor()
+    private val syncWorker = Executors.newSingleThreadExecutor()
     private val recorder: VoiceRecordingService = SarVoiceRecordingService()
     private val handler = Handler(Looper.getMainLooper())
     private val prefs get() = getSharedPreferences("public_ui", MODE_PRIVATE)
@@ -35,6 +37,11 @@ class MainActivity : ComponentActivity() {
     private var page by mutableStateOf(PublicPage.HOME)
     private var draft by mutableStateOf(PublicDraft())
     private var savedDraft by mutableStateOf<PublicDraft?>(null)
+    private var reports by mutableStateOf<List<LocalSos>>(emptyList())
+    private var historyLoading by mutableStateOf(false)
+    private var historyReturn = PublicPage.HOME
+    private lateinit var store: SosStore
+    private val storeListener: () -> Unit = { runOnUiThread { if (!isDestroyed) reports = store.all() } }
     private var dark by mutableStateOf(false)
     private var language by mutableStateOf("my")
     private var recording by mutableStateOf(false)
@@ -59,12 +66,17 @@ class MainActivity : ComponentActivity() {
     private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) findLocation()
-        else notice = R.string.gps_failed
+        else notice = R.string.gps_permission_denied
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         engine = RescueLinkEngine(this)
+        store = SosStore.get(this)
+        reports = store.all()
+        historyReturn = savedInstanceState?.getString("historyReturn")?.let {
+            runCatching { PublicPage.valueOf(it) }.getOrNull()
+        } ?: PublicPage.HOME
         language = prefs.getString("language", "my") ?: "my"
         dark = prefs.getBoolean("dark", false)
         savedDraft = prefs.getString("draft", null)?.let { PublicDraft.fromJson(it) }
@@ -78,11 +90,14 @@ class MainActivity : ComponentActivity() {
             PublicApp(
                 page = page, draft = draft, savedDraft = savedDraft, dark = dark, language = language,
                 recording = recording, busy = busy, locating = locating, notice = notice,
+                reports = reports, historyLoading = historyLoading,
                 onPage = ::navigate, onDraft = { draft = it }, onRecord = ::requestRecording,
                 onStop = { recorder.stop() }, onReview = ::review,
                 onCancelWork = ::continueTyping,
                 onLocation = ::requestLocation, onRemoveLocation = { draft = draft.copy(fix = null) },
                 onSave = ::saveDraft, onOpen = { savedDraft?.let { draft = it; navigate(PublicPage.REVIEW) } },
+                onSubmit = ::submit, onRefresh = ::refreshHistory, onRetry = ::retry,
+                onCancelRequest = ::cancelRequest, onHistoryBack = { navigate(historyReturn) },
                 onDelete = { prefs.edit().remove("draft").apply(); savedDraft = null },
                 onLanguage = { value ->
                     if (value != language) {
@@ -101,12 +116,18 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         outState.putString("working", draft.toJson())
         outState.putString("page", page.name)
+        outState.putString("historyReturn", historyReturn.name)
     }
 
     private fun navigate(target: PublicPage) {
         if (busy || recording) return
+        if (target != PublicPage.REVIEW) stopLocation()
         notice = null
+        if (target == PublicPage.HISTORY && page != PublicPage.HISTORY) {
+            historyReturn = if (page == PublicPage.REVIEW) PublicPage.REVIEW else PublicPage.HOME
+        }
         page = target
+        if (target == PublicPage.HISTORY) refreshHistory()
     }
 
     private fun requestRecording() {
@@ -188,6 +209,70 @@ class MainActivity : ComponentActivity() {
         notice = R.string.saved
     }
 
+    private fun submit() {
+        val count = draft.people.toLongOrNull()
+        if (draft.description.isBlank() || draft.description.length > 16000 ||
+            draft.originalTranscript.length > 16000 || draft.location.length > 500 ||
+            (draft.people.isNotBlank() && (count == null || count !in 0..1000000))) {
+            notice = R.string.submit_error
+            return
+        }
+        try {
+            val id = store.enqueue(draft)
+            if (runCatching { SosJobs.schedule(this, id) }.isFailure) {
+                store.setDelivery(id, Delivery.FAILED)
+            }
+            if (savedDraft == draft) {
+                prefs.edit().remove("draft").apply()
+                savedDraft = null
+            }
+            draft = PublicDraft()
+            navigate(PublicPage.HISTORY)
+            historyReturn = PublicPage.HOME
+        } catch (_: Exception) {
+            notice = R.string.submit_error
+        }
+    }
+
+    private fun refreshHistory() {
+        if (historyLoading) return
+        historyLoading = true
+        syncWorker.execute {
+            val result = runCatching { SosRemote(this).refresh(store) }
+            runOnUiThread {
+                if (!isDestroyed) {
+                    historyLoading = false
+                    if (result.isFailure && page == PublicPage.HISTORY) notice = R.string.history_error
+                    reports = store.all()
+                }
+            }
+        }
+    }
+
+    private fun retry(id: String) {
+        if (store.find(id)?.delivery != Delivery.FAILED) return
+        store.setDelivery(id, Delivery.QUEUED)
+        if (runCatching { SosJobs.schedule(this, id) }.isFailure) {
+            store.setDelivery(id, Delivery.FAILED)
+        }
+    }
+
+    private fun cancelRequest(id: String) {
+        val report = store.find(id) ?: return
+        if (historyLoading || report.delivery != Delivery.SENT || report.status != "PENDING") return
+        historyLoading = true
+        syncWorker.execute {
+            val result = runCatching { SosRemote(this).cancel(report) }
+            runOnUiThread {
+                if (!isDestroyed) {
+                    historyLoading = false
+                    if (result.isFailure) notice = R.string.cancel_error
+                    refreshHistory()
+                }
+            }
+        }
+    }
+
     private fun requestLocation() {
         if (locating) return
         notice = null
@@ -196,33 +281,67 @@ class MainActivity : ComponentActivity() {
         else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 
-    @Suppress("DEprecation", "MissingPermission")
+    @Suppress("DEPRECATION", "MissingPermission")
     private fun findLocation() {
         stopLocation()
         val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val provider = try {
-            listOfNotNull(if (fine) LocationManager.GPS_PROVIDER else null, LocationManager.NETWORK_PROVIDER)
-                .firstOrNull { locations.isProviderEnabled(it) }
-        } catch (_: Exception) { null }
-        if (provider == null) { notice = R.string.gps_failed; return }
+        val providers = listOfNotNull(if (fine) LocationManager.GPS_PROVIDER else null, LocationManager.NETWORK_PROVIDER)
+            .filter { runCatching { locations.isProviderEnabled(it) }.getOrDefault(false) }
+        if (providers.isEmpty()) { notice = R.string.gps_disabled; return }
+
+        // Prefer a recent, reasonably accurate cached fix during a cold start.
+        val cached = providers.mapNotNull { runCatching { locations.getLastKnownLocation(it) }.getOrNull() }
+            .filter { usableLocation(it) && it.accuracy <= 100f }.minByOrNull { it.accuracy }
+        if (cached != null) { applyLocation(cached); return }
+
+        var fallback: Location? = null
+        var fallbackScheduled = false
+        var gpsRegistered = false
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
-                draft = draft.copy(fix = LocationFix(location.latitude, location.longitude,
-                    if (location.hasAccuracy()) location.accuracy else 0f, location.time))
-                stopLocation()
+                if (locationListener !== this || !usableLocation(location)) return
+                if (location.provider == LocationManager.GPS_PROVIDER || !gpsRegistered) {
+                    applyLocation(location)
+                    return
+                }
+                if (fallback == null || location.accuracy < fallback!!.accuracy) fallback = Location(location)
+                if (!fallbackScheduled) {
+                    fallbackScheduled = true
+                    handler.postDelayed({
+                        if (locationListener === this) fallback?.let { applyLocation(it) }
+                    }, 5000)
+                }
             }
             override fun onProviderEnabled(provider: String) {}
             override fun onProviderDisabled(provider: String) {}
             override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
         }
-        try {
-            locationListener = listener
-            locating = true
-            locations.requestSingleUpdate(provider, listener, Looper.getMainLooper())
-            handler.postDelayed({
-                if (locationListener === listener) { stopLocation(); notice = R.string.gps_failed }
-            }, 15000)
-        } catch (_: Exception) { stopLocation(); notice = R.string.gps_failed }
+        locationListener = listener
+        locating = true
+        val registered = providers.filter { provider ->
+            runCatching { locations.requestLocationUpdates(provider, 1000L, 0f, listener, Looper.getMainLooper()) }.isSuccess
+        }
+        gpsRegistered = LocationManager.GPS_PROVIDER in registered
+        if (registered.isEmpty()) { stopLocation(); notice = R.string.gps_failed; return }
+        handler.postDelayed({
+            if (locationListener === listener) {
+                val best = fallback
+                if (best != null) applyLocation(best)
+                else { stopLocation(); notice = R.string.gps_failed }
+            }
+        }, 60000)
+    }
+
+    private fun usableLocation(location: Location): Boolean {
+        val age = SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos
+        return location.hasAccuracy() && location.accuracy.isFinite() && location.accuracy > 0f &&
+            location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0 &&
+            age in 0..30_000_000_000L && location.time > 0
+    }
+
+    private fun applyLocation(location: Location) {
+        draft = draft.copy(fix = LocationFix(location.latitude, location.longitude, location.accuracy, location.time))
+        stopLocation()
     }
 
     private fun stopLocation() {
@@ -232,7 +351,16 @@ class MainActivity : ComponentActivity() {
         handler.removeCallbacksAndMessages(null)
     }
 
+    override fun onStart() {
+        super.onStart()
+        store.addListener(storeListener)
+        reports = store.all()
+        SosJobs.resume(this)
+        if (page == PublicPage.HISTORY) refreshHistory()
+    }
+
     override fun onStop() {
+        store.removeListener(storeListener)
         if (recording) {
             recordingGeneration++
             recorder.stop()
@@ -249,6 +377,7 @@ class MainActivity : ComponentActivity() {
         recorder.stop()
         worker.shutdownNow()
         analysisWorker.shutdownNow()
+        syncWorker.shutdownNow()
         stopLocation()
         super.onDestroy()
     }

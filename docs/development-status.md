@@ -60,7 +60,7 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 | 1 | Confirm architecture, Firebase project settings and local setup | Complete. |
 | 2 | Authentication, onboarding, roles and Security Rules | Onboarding and access management implemented and locally tested. Device testing and cloud deployment remain. |
 | 3 | Compose public SOS UI, recording service abstraction and review | Implemented and tested for local draft review. Burmese phone transcription passed in a user-reported test. |
-| 4 | Durable SOS upload, retry, status tracking and duplicate prevention | Milestone 1 implemented locally. Android submission, queue and history remain. |
+| 4 | Durable SOS upload, retry, status tracking and duplicate prevention | Milestones 1–4 implemented locally. Integration and device checks continue. |
 | 5 | Android rescue mode, organization management and atomic acceptance | Pending |
 | 6 | React platform admin portal and suspicious-report review | Pending |
 | 7 | Emulator, security, concurrency, offline and device tests | Pending |
@@ -77,16 +77,23 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 - A user reported good Burmese transcription accuracy on a physical Android phone. Noise and panic conditions were not tested.
 - Extractor keyword coverage may need further improvement. This remains follow-up work.
 - Physical-device GPS performance remains unverified.
+- Location capture now listens to available GPS and network providers, accepts recent accurate cached fixes, and waits up to 60 seconds for a fix. A simulated Yangon location was displayed with its accuracy and capture time. Physical-phone verification remains pending.
 
 ## Phase 4 milestone 1
 
 - Defined the [SOS document contract](sos-submission.md) and added Firestore rules for anonymous creation, owner history, authorized reads and pending cancellation.
 - The local Firebase emulator test passed for validation, ownership, concurrent duplicate IDs, access isolation and cancellation.
-- Android upload, durable retry and status UI remain for subsequent milestones. The rules have not been deployed to the cloud.
+- The rules have not been deployed to the cloud.
+
+## Phase 4 milestones 2–4
+
+- Android submits reviewed SOS reports through the anonymous public session. The app stores confirmed reports in a private SQLite queue with stable IDs and uses WorkManager for connectivity-aware retries.
+- The history screen shows delivery and response status, refreshes the owner's reports and lets owners cancel pending requests. Staff authentication remains separate.
+- Android emulator testing verified a server-confirmed submission, pending cancellation, and offline queue recovery across an app restart followed by delivery after reconnection. Android 17 requires the emulator-only local-network permission for this test setup.
 
 ## Known limitations
 
-- The public interface has no Firebase SOS delivery or rescue workflow yet. Delivery and durable retries belong to Phase 4.
+- Rescue response and acceptance workflows remain for Phase 5. Cloud rules and physical-device delivery are unverified.
 - Model assets total roughly 450 MiB before packaging. Memory use, first-use storage, latency and transcription under noise still need broader physical-device validation.
 - Anonymous accounts may be lost when app data is cleared. Session handling between public and rescue modes needs design and testing.
 - Trusted administrator provisioning and retention policy remain to be decided.

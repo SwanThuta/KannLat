@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -44,22 +45,30 @@ private fun s(id: Int) = stringResource(id)
 internal fun PublicApp(
     page: PublicPage, draft: PublicDraft, savedDraft: PublicDraft?, dark: Boolean, language: String,
     recording: Boolean, busy: Boolean, locating: Boolean, notice: Int?,
+    reports: List<LocalSos>, historyLoading: Boolean,
     onPage: (PublicPage) -> Unit, onDraft: (PublicDraft) -> Unit, onRecord: () -> Unit,
     onStop: () -> Unit, onReview: () -> Unit, onCancelWork: () -> Unit, onLocation: () -> Unit, onRemoveLocation: () -> Unit,
     onSave: () -> Unit, onOpen: () -> Unit, onDelete: () -> Unit,
+    onSubmit: () -> Unit, onRefresh: () -> Unit, onRetry: (String) -> Unit,
+    onCancelRequest: (String) -> Unit, onHistoryBack: () -> Unit,
     onLanguage: (String) -> Unit, onDark: (Boolean) -> Unit, onRescue: () -> Unit, onDismissNotice: () -> Unit
 ) {
     var chooseMethod by remember { mutableStateOf(false) }
     var deleteDialog by remember { mutableStateOf(false) }
     var replaceDialog by remember { mutableStateOf(false) }
     var credits by remember { mutableStateOf(false) }
+    var submitDialog by remember { mutableStateOf(false) }
+    var cancelId by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scheme = if (dark) darkColorScheme(primary = Color(0xFFFFB3B6), background = Color(0xFF111B26),
         surface = Color(0xFF1C2B3B), secondary = Color(0xFF9DCBFF))
     else lightColorScheme(primary = Red, background = Paper, surface = Color.White, secondary = Color(0xFF235A83))
     fun back() {
         if (recording) onStop()
-        else if (!busy) onPage(if (page == PublicPage.REVIEW || page == PublicPage.RECORD) PublicPage.WRITE else PublicPage.HOME)
+        else if (!busy) {
+            if (page == PublicPage.HISTORY) onHistoryBack()
+            else onPage(if (page == PublicPage.REVIEW || page == PublicPage.RECORD) PublicPage.WRITE else PublicPage.HOME)
+        }
     }
     BackHandler(enabled = page != PublicPage.HOME) { back() }
     MaterialTheme(colorScheme = scheme) {
@@ -135,6 +144,35 @@ internal fun PublicApp(
                             }
                             OutlinedButton(onClick = { credits = true }, modifier = Modifier.fillMaxWidth()) { Text(s(R.string.credits)) }
                         }
+                        PublicPage.HISTORY -> {
+                            SectionTitle(s(R.string.history))
+                            OutlinedButton(onClick = onRefresh, enabled = !historyLoading, modifier = Modifier.fillMaxWidth()) {
+                                Text(s(R.string.refresh))
+                            }
+                            if (historyLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            if (reports.isEmpty()) Text(s(R.string.history_empty))
+                            reports.forEach { report ->
+                                Card(Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(report.draft.description, style = MaterialTheme.typography.titleMedium)
+                                        Text(java.text.DateFormat.getDateTimeInstance().format(Date(report.createdAt)),
+                                            style = MaterialTheme.typography.bodySmall)
+                                        if (report.delivery == Delivery.SENT && report.status != null) {
+                                            Text(s(R.string.sent), style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Text(s(deliveryLabel(report)), color = MaterialTheme.colorScheme.primary)
+                                        if (report.delivery == Delivery.FAILED) {
+                                            TextButton(onClick = { onRetry(report.id) }) { Text(s(R.string.retry)) }
+                                        }
+                                        if (report.delivery == Delivery.SENT && report.status == "PENDING") {
+                                            TextButton(onClick = { cancelId = report.id }, enabled = !historyLoading) {
+                                                Text(s(R.string.cancel_request))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         PublicPage.WRITE -> {
                             SectionTitle(s(R.string.type_title))
                             OutlinedTextField(draft.description, {
@@ -194,6 +232,8 @@ internal fun PublicApp(
                             Button(onClick = { if (savedDraft == null) onSave() else replaceDialog = true },
                                 enabled = draft.description.isNotBlank() && validCount,
                                 modifier = Modifier.fillMaxWidth()) { Text(s(R.string.save_draft)) }
+                            Button(onClick = { submitDialog = true }, enabled = draft.description.isNotBlank() && validCount,
+                                modifier = Modifier.fillMaxWidth()) { Text(s(R.string.submit_sos)) }
                         }
                     }
                     if (busy) {
@@ -205,10 +245,12 @@ internal fun PublicApp(
                     }
                 }
             }
-            if (page == PublicPage.HOME || page == PublicPage.SETTINGS) {
+            if (page == PublicPage.HOME || page == PublicPage.SETTINGS || (page == PublicPage.HISTORY)) {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     NavigationBarItem(selected = page == PublicPage.HOME, onClick = { onPage(PublicPage.HOME) },
                         icon = { Icon(Icons.Default.Home, null) }, label = { Text(s(R.string.home)) })
+                    NavigationBarItem(selected = page == PublicPage.HISTORY, onClick = { onPage(PublicPage.HISTORY) },
+                        icon = { Icon(Icons.Default.List, null) }, label = { Text(s(R.string.history)) })
                     NavigationBarItem(selected = page == PublicPage.SETTINGS, onClick = { onPage(PublicPage.SETTINGS) },
                         icon = { Icon(Icons.Default.Settings, null) }, label = { Text(s(R.string.settings)) })
                 }
@@ -231,6 +273,28 @@ internal fun PublicApp(
         if (replaceDialog) AlertDialog(onDismissRequest = { replaceDialog = false }, text = { Text(s(R.string.replace_draft)) },
             confirmButton = { TextButton(onClick = { replaceDialog = false; onSave() }) { Text(s(R.string.replace)) } },
             dismissButton = { TextButton(onClick = { replaceDialog = false }) { Text(s(R.string.cancel)) } })
+        if (submitDialog) AlertDialog(
+            onDismissRequest = { submitDialog = false },
+            title = { Text(s(R.string.submit_confirm)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(s(R.string.submit_note))
+                    if (reports.any { it.active }) Text(s(R.string.active_warning))
+                }
+            },
+            confirmButton = { TextButton(onClick = { submitDialog = false; onSubmit() }) { Text(s(R.string.submit)) } },
+            dismissButton = {
+                Row {
+                    if (reports.any { it.active }) TextButton(onClick = {
+                        submitDialog = false; onPage(PublicPage.HISTORY)
+                    }) { Text(s(R.string.history)) }
+                    TextButton(onClick = { submitDialog = false }) { Text(s(R.string.cancel)) }
+                }
+            }
+        )
+        cancelId?.let { id -> AlertDialog(onDismissRequest = { cancelId = null }, text = { Text(s(R.string.cancel_request_confirm)) },
+            confirmButton = { TextButton(onClick = { cancelId = null; onCancelRequest(id) }) { Text(s(R.string.cancel_request)) } },
+            dismissButton = { TextButton(onClick = { cancelId = null }) { Text(s(R.string.cancel)) } }) }
         if (credits) {
             val notices = remember {
                 listOf("nara/NOTICE", "nara/LICENSE", "nara/LICENSES/Meta-omniASR-LICENSE.txt",
@@ -243,6 +307,20 @@ internal fun PublicApp(
                 confirmButton = { TextButton(onClick = { credits = false }) { Text(s(R.string.discard)) } })
         }
         }
+    }
+}
+
+private fun deliveryLabel(report: LocalSos): Int = when (report.delivery) {
+    Delivery.QUEUED -> R.string.queued
+    Delivery.SENDING -> R.string.sending
+    Delivery.FAILED -> R.string.failed
+    Delivery.SENT -> when (report.status) {
+        "PENDING" -> R.string.pending
+        "ACCEPTED" -> R.string.accepted
+        "RESPONDING" -> R.string.responding
+        "RESOLVED" -> R.string.resolved
+        "CANCELLED" -> R.string.cancelled
+        else -> R.string.sent
     }
 }
 

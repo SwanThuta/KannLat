@@ -1,5 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="history">My requests</string>
+    <string name="history_empty">No requests yet.</string>
+    <string name="refresh">Refresh</string>
+    <string name="submit_sos">Submit SOS</string>
+    <string name="submit_confirm">Submit this SOS request?</string>
+    <string name="submit_note">Your report will be sent to KannLat when connected. Contact local emergency services directly if you can.</string>
+    <string name="active_warning">You have an active request. You can review it before creating another.</string>
+    <string name="submit">Submit</string>
+    <string name="queued">Waiting to send</string>
+    <string name="sending">Sending</string>
+    <string name="sent">Sent</string>
+    <string name="failed">Could not send</string>
+    <string name="retry">Retry</string>
+    <string name="pending">Awaiting acceptance</string>
+    <string name="accepted">Accepted</string>
+    <string name="responding">Responding</string>
+    <string name="resolved">Resolved</string>
+    <string name="cancelled">Cancelled</string>
+    <string name="cancel_request">Cancel request</string>
+    <string name="cancel_request_confirm">Cancel this request?</string>
+    <string name="history_error">Could not refresh online. Showing locally saved history.</string>
+    <string name="cancel_error">Could not cancel. Refresh the request status.</string>
+    <string name="submit_error">Check the report details before submitting.</string>
     <string name="cancel_processing">Continue typing</string>
     <string name="replace_draft">Replace the saved draft on this device?</string>
     <string name="replace">Replace</string>
@@ -41,11 +64,13 @@
     <string name="type_title">Write your report</string>
     <string name="continue_label">Continue to review</string>
     <string name="location">Location description (optional)</string>
-    <string name="gps">Add device GPS location</string>
-    <string name="gps_remove">Remove GPS</string>
+    <string name="gps">Add device location</string>
+    <string name="gps_remove">Remove location</string>
     <string name="gps_wait">Finding location…</string>
     <string name="gps_failed">Location unavailable. You can continue without it.</string>
-    <string name="gps_value">GPS: %1$.5f, %2$.5f · ±%3$.0f m</string>
+    <string name="gps_permission_denied">Location permission was denied. You can continue without it.</string>
+    <string name="gps_disabled">Location services are unavailable. Check your phone’s location settings.</string>
+    <string name="gps_value">Location: %1$.5f, %2$.5f · ±%3$.0f m</string>
     <string name="gps_time">Captured UTC: %1$s</string>
     <string name="mic_denied">Microphone permission is needed for voice. You can type instead.</string>
     <string name="record_failed">Recording or transcription failed. You can type instead.</string>
@@ -55,7 +80,7 @@
     <string name="people">People affected (leave blank if unknown)</string>
     <string name="unknown">Unknown</string>
     <string name="save_draft">Save draft</string>
-    <string name="draft_notice">This phase saves drafts on this device only. No SOS has been sent.</string>
+    <string name="draft_notice">Review the details before submitting. Sending requires an internet connection.</string>
     <string name="saved">Draft saved. It has not been sent.</string>
     <string name="language">Language</string>
     <string name="burmese">Burmese</string>

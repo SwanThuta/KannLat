@@ -8,7 +8,7 @@
 4. **History and status UI** — show local, waiting, confirmed and failed states, list the owner's requests, and support pending cancellation.
 5. **Integration checks** — test offline recovery, repeated submission, identity persistence and access isolation on emulators and a phone.
 
-Only milestone 1 is implemented in this change. The Android SOS screen still saves local drafts.
+Milestones 1–4 are implemented locally. Milestone 5 includes physical-device and broader integration checks.
 
 ## Document format
 
@@ -53,3 +53,5 @@ firebase emulators:exec --only auth,firestore --project demo-kannlat "node tests
 ```
 
 The test covers schema validation, owner isolation, simultaneous creation with one ID, authorized queue reads, organization isolation and cancellation. Rules have not been deployed to the cloud.
+
+Android debug builds can connect to the local emulators using `-PkannlatEmulators=true`. On Android 17, grant the emulator-only permission with `adb shell pm grant com.kannlat.app android.permission.ACCESS_LOCAL_NETWORK` after installing the debug APK. This permission is absent from normal builds. Cloud deployment and physical-device delivery checks remain pending.

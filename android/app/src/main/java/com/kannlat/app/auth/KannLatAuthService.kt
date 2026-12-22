@@ -34,34 +34,35 @@ class KannLatAuthService(context: Context) {
             ?: FirebaseApp.initializeApp(appContext, publicApp.options, name)
     }
     private val staffAuth = FirebaseAuth.getInstance(staffApp)
+    val publicFirestore: FirebaseFirestore = FirebaseFirestore.getInstance(publicApp)
     init {
         if (BuildConfig.USE_FIREBASE_EMULATORS) synchronized(appLock) {
             if (!emulatorsConfigured) {
                 publicAuth.useEmulator("10.0.2.2", 9099)
                 staffAuth.useEmulator("10.0.2.2", 9099)
+                publicFirestore.useEmulator("10.0.2.2", 8080)
                 FirebaseFirestore.getInstance(staffApp).useEmulator("10.0.2.2", 8080)
                 emulatorsConfigured = true
             }
         }
     }
-    private var pendingAnonymous: Task<FirebaseUser>? = null
-
     val roles = RoleRepository(staffApp)
     val publicUser: FirebaseUser? get() = publicAuth.currentUser
     val staffUser: FirebaseUser? get() = staffAuth.currentUser
 
-    @Synchronized
-    fun ensurePublicUser(): Task<FirebaseUser> {
+    fun ensurePublicUser(): Task<FirebaseUser> = synchronized(appLock) {
         publicAuth.currentUser?.let { user ->
-            return if (user.isAnonymous) Tasks.forResult(user)
+            return@synchronized if (user.isAnonymous) Tasks.forResult(user)
             else Tasks.forException(IllegalStateException("Public session is not anonymous."))
         }
-        pendingAnonymous?.let { if (!it.isComplete) return it }
-        val task = publicAuth.signInAnonymously().continueWith { result ->
-            result.result.user ?: error("Anonymous sign-in returned no user.")
+        pendingAnonymous?.let { if (!it.isComplete) return@synchronized it }
+        val task = publicAuth.signInAnonymously().onSuccessTask { result ->
+            val user = result.user ?: return@onSuccessTask Tasks.forException<FirebaseUser>(
+                IllegalStateException("Anonymous sign-in returned no user."))
+            Tasks.forResult(user)
         }
         pendingAnonymous = task
-        return task
+        task
     }
 
     fun signInStaff(email: String, password: String): Task<AuthResult> =
@@ -79,6 +80,7 @@ class KannLatAuthService(context: Context) {
         private const val LOCAL_STAFF_APP = "kannlat-local-staff"
         private const val LOCAL_PUBLIC_APP = "kannlat-local-public"
         private val appLock = Any()
+        private var pendingAnonymous: Task<FirebaseUser>? = null
         private var emulatorsConfigured = false
     }
 }

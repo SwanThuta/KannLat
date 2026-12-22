@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="history">တောင်းခံမှုများ</string>
+    <string name="history_empty">တောင်းခံမှု မရှိသေးပါ။</string>
+    <string name="refresh">ပြန်စစ်ရန်</string>
+    <string name="submit_sos">အကူအညီတောင်းခံချက် ပို့ရန်</string>
+    <string name="submit_confirm">ဤတောင်းခံချက်ကို ပို့မလား။</string>
+    <string name="active_warning">မပြီးဆုံးသေးသော တောင်းခံမှု ရှိပါသည်။ တောင်းခံမှုများကို အရင်စစ်ဆေးနိုင်ပါသည်။</string>
+    <string name="submit">ပို့ရန်</string>
+    <string name="queued">ပို့ရန် စောင့်ဆိုင်းနေသည်</string>
+    <string name="sending">ပို့နေသည်</string>
+    <string name="sent">ပို့ပြီးပါပြီ</string>
+    <string name="failed">ပို့မရပါ</string>
+    <string name="retry">ထပ်ကြိုးစားရန်</string>
+    <string name="pending">အဖွဲ့လက်ခံရန် စောင့်နေသည်</string>
+    <string name="accepted">လက်ခံပြီးပါပြီ</string>
+    <string name="responding">ကူညီဆောင်ရွက်နေသည်</string>
+    <string name="resolved">ပြီးဆုံးပါပြီ</string>
+    <string name="cancelled">ပယ်ဖျက်ပြီးပါပြီ</string>
+    <string name="cancel_request">တောင်းခံမှု ပယ်ဖျက်ရန်</string>
+    <string name="cancel_request_confirm">ဤတောင်းခံမှုကို ပယ်ဖျက်မလား။</string>
+    <string name="history_error">အခြေအနေကို အွန်လိုင်းတွင် မစစ်နိုင်ပါ။ ဖုန်းထဲရှိ မှတ်တမ်းကို ပြထားပါသည်။</string>
+    <string name="cancel_error">ပယ်ဖျက်မရပါ။ အခြေအနေကို ပြန်စစ်ပါ။</string>
+    <string name="submit_error">အချက်အလက်များကို ပြန်စစ်ပါ။</string>
     <string name="cancel_processing">စာဖြင့် ဆက်ရေးရန်</string>
     <string name="replace_draft">လက်ရှိသိမ်းထားသော မူကြမ်းကို အစားထိုးမလား။</string>
     <string name="replace">အစားထိုးရန်</string>
@@ -41,11 +63,13 @@
     <string name="type_title">အခြေအနေ ရေးသားရန်</string>
     <string name="continue_label">စစ်ဆေးရန် ဆက်သွားပါ</string>
     <string name="location">နေရာဖော်ပြချက် (ရွေးချယ်နိုင်)</string>
-    <string name="gps">ဖုန်း၏ GPS တည်နေရာ ထည့်ရန်</string>
-    <string name="gps_remove">GPS ဖယ်ရှားရန်</string>
+    <string name="gps">ဖုန်း၏ တည်နေရာ ထည့်ရန်</string>
+    <string name="gps_remove">တည်နေရာ ဖယ်ရှားရန်</string>
     <string name="gps_wait">တည်နေရာ ရှာနေသည်…</string>
     <string name="gps_failed">တည်နေရာ မရရှိပါ။ မထည့်ဘဲ ဆက်လုပ်နိုင်ပါသည်။</string>
-    <string name="gps_value">GPS: %1$.5f, %2$.5f · ±%3$.0f m</string>
+    <string name="gps_permission_denied">တည်နေရာ အသုံးပြုခွင့် မရပါ။ မထည့်ဘဲ ဆက်လုပ်နိုင်ပါသည်။</string>
+    <string name="gps_disabled">တည်နေရာ ဝန်ဆောင်မှု မရရှိပါ။ ဖုန်း၏ တည်နေရာ ဆက်တင်များကို စစ်ဆေးပါ။</string>
+    <string name="gps_value">တည်နေရာ: %1$.5f, %2$.5f · ±%3$.0f m</string>
     <string name="gps_time">ဖမ်းယူချိန် UTC: %1$s</string>
     <string name="mic_denied">အသံဖမ်းရန် မိုက်ခရိုဖုန်းခွင့်ပြုချက် လိုအပ်ပါသည်။ စာဖြင့်လည်း ရေးနိုင်ပါသည်။</string>
     <string name="record_failed">အသံဖမ်းခြင်း သို့မဟုတ် စာသားပြောင်းခြင်း မအောင်မြင်ပါ။ စာဖြင့် ဆက်ရေးနိုင်ပါသည်။</string>
@@ -55,7 +79,7 @@
     <string name="people">လူဦးရေ (မသိလျှင် အလွတ်ထားပါ)</string>
     <string name="unknown">မသိရသေးပါ</string>
     <string name="save_draft">မူကြမ်း သိမ်းရန်</string>
-    <string name="draft_notice">ဤအဆင့်တွင် ဖုန်းထဲ၌သာ သိမ်းနိုင်ပါသည်။ အကူအညီတောင်းခံချက် မပို့ရသေးပါ။</string>
+    <string name="draft_notice">မပို့မီ အချက်အလက်များကို စစ်ဆေးပါ။ ပို့ရန် အင်တာနက်ချိတ်ဆက်မှု လိုအပ်ပါသည်။</string>
     <string name="saved">မူကြမ်း သိမ်းပြီးပါပြီ။ မပို့ရသေးပါ။</string>
     <string name="language">ဘာသာစကား</string>
     <string name="burmese">မြန်မာ</string>
@@ -66,4 +90,5 @@
     <string name="required">အခြေအနေ ဖော်ပြချက် ထည့်ပါ။</string>
     <string name="invalid_count">လူဦးရေကို သုည သို့မဟုတ် အပေါင်းကိန်းဖြင့် ထည့်ပါ။</string>
     <string name="source">မူရင်းစာသားကို ထိန်းသိမ်းထားပါသည်။</string>
+    <string name="submit_note">အင်တာနက်ချိတ်ဆက်ရသောအခါ သင့်အကြောင်းကြားချက်ကို KannLat သို့ ပို့ပါမည်။ ဖြစ်နိုင်ပါက ဒေသဆိုင်ရာ အရေးပေါ်ဝန်ဆောင်မှုများကို တိုက်ရိုက်ဆက်သွယ်ပါ။</string>
 </resources>

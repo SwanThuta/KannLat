@@ -59,16 +59,29 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 | --- | --- | --- |
 | 1 | Confirm architecture, Firebase project settings and local setup | Complete. |
 | 2 | Authentication, onboarding, roles and Security Rules | Onboarding and access management implemented and locally tested. Device testing and cloud deployment remain. |
-| 3 | Compose public SOS UI, recording service abstraction and review | Pending |
+| 3 | Compose public SOS UI, recording service abstraction and review | Implemented and tested for local draft review. Burmese phone transcription passed in a user-reported test. |
 | 4 | Durable SOS upload, retry, status tracking and duplicate prevention | Pending |
 | 5 | Android rescue mode, organization management and atomic acceptance | Pending |
 | 6 | React platform admin portal and suspicious-report review | Pending |
 | 7 | Emulator, security, concurrency, offline and device tests | Pending |
 
+## Phase 3 public interface
+
+- Replaced the View-based demo home with a Compose public interface. It opens without visible login and offers voice or typed reports.
+- The interface defaults to Burmese. Settings can switch to English or dark mode. Nearby networking is outside the agreed scope.
+- Recording uses the existing on-device speech engine through a recording interface. The transcript and suggested details can be reviewed and edited.
+- Optional device location is requested only on demand. The location description stays separate from GPS coordinates and capture time.
+- One draft can be saved, reopened or deleted on the device. Saving a replacement requires confirmation. No SOS is sent in Phase 3.
+- The Android debug APK builds. Emulator checks verified Burmese and English switching, dark mode, typed review, draft saving/reopening/deletion, replacement confirmation and simulated GPS capture.
+- Emulator microphone permission and the no-speech fallback were exercised. A processing escape lets users continue typing while a slow transcription or analysis finishes in the background.
+- A user reported good Burmese transcription accuracy on a physical Android phone. Noise and panic conditions were not tested.
+- Extractor keyword coverage may need further improvement. This remains follow-up work.
+- Physical-device GPS performance remains unverified.
+
 ## Known limitations
 
-- The existing demo is a test interface and has no Firebase delivery or rescue workflow.
-- Model assets total roughly 450 MiB before packaging. Memory use, first-use storage, latency and transcription accuracy need physical-device validation.
+- The public interface has no Firebase SOS delivery or rescue workflow yet. Delivery and durable retries belong to Phase 4.
+- Model assets total roughly 450 MiB before packaging. Memory use, first-use storage, latency and transcription under noise still need broader physical-device validation.
 - Anonymous accounts may be lost when app data is cleared. Session handling between public and rescue modes needs design and testing.
 - Trusted administrator provisioning and retention policy remain to be decided.
 

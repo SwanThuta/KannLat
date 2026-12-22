@@ -33,3 +33,5 @@ Public anonymous identity and rescue login must coexist without losing public re
 ## Deployment boundary
 
 The MVP uses Firebase directly from clients and does not include a separate server, push notifications or Cloud Functions. If a sensitive operation cannot be secured with rules and trusted operator provisioning, document the gap and review the architecture before shipping it.
+
+Phase 8 covers release preparation and deployment after Phase 7 testing. See the [deployment plan](deployment.md) for the rollout and recovery checklist.

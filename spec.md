@@ -99,6 +99,7 @@ V1 excludes push notifications, SMS, payments, live vehicle tracking, video call
 5. Android rescue mode, atomic acceptance, status updates and flagging.
 6. React platform admin portal and administrative workflows.
 7. Security, integration, device and offline testing.
+8. Deployment and release verification. See [deployment plan](docs/deployment.md).
 
 Each phase should remain understandable and testable. Track completed work and limitations in `docs/development-status.md`. The existing demo and model validation do not establish that the full application works.
 

@@ -64,6 +64,7 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 | 5 | Android rescue mode, organization management and atomic acceptance | Pending |
 | 6 | React platform admin portal and suspicious-report review | Pending |
 | 7 | Emulator, security, concurrency, offline and device tests | Pending |
+| 8 | Firebase and web deployment, Android release and production verification | Planned. See [deployment plan](deployment.md). |
 
 ## Phase 3 public interface
 

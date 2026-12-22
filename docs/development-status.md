@@ -61,7 +61,7 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 | 2 | Authentication, onboarding, roles and Security Rules | Onboarding and access management implemented and locally tested. Device testing and cloud deployment remain. |
 | 3 | Compose public SOS UI, recording service abstraction and review | Implemented and tested for local draft review. Burmese phone transcription passed in a user-reported test. |
 | 4 | Durable SOS upload, retry, status tracking and duplicate prevention | Complete. Integration testing reported complete by the user. |
-| 5 | Android rescue mode, organization management and atomic acceptance | Queue and acceptance implemented locally. Response updates and flagging pending. |
+| 5 | Android rescue mode, organization management and atomic acceptance | Queue, acceptance, response updates and flagging implemented. Device verification and UI refinement remain. |
 | 6 | React platform admin portal and suspicious-report review | Pending |
 | 7 | Emulator, security, concurrency, offline and device tests | Pending |
 | 8 | Firebase and web deployment, Android release and production verification | Planned. See [deployment plan](deployment.md). |
@@ -116,9 +116,17 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 - The Firebase emulator test passed concurrent acceptance by two eligible organizations, unauthorized acceptance rejection, immutable report content and assignment isolation.
 - Android debug build and unit tests passed. The rescue queue and acceptance UI still need a test with signed-in staff on an emulator or physical phone.
 
+## Phase 5 milestones 3–4
+
+- The assigned active member can advance an accepted request to responding and then resolved using server transactions and rules. The assigned organization can see its active and resolved requests.
+- The rescue screens share the citizen mode's header, color scheme, light/dark preference and bottom navigation design. The operational dashboard labels, response controls and flag dialog have English and Burmese resources.
+- Approved responders can submit one reasoned flag per visible SOS. The first flag atomically opens a review. The response status and assignment remain independent, and flag reasons are accessible only to authorized platform admins or their originating eligible responder.
+- The Firebase emulator test passed transitions, invalid transition rejection, flag authorization, duplicate and immutable flag checks, private flag access, and acceptance of a flagged request.
+- The Android debug build and unit tests passed for the response controls and shared theme before flagging was added. The updated flagging Android code has not been compiled or device-tested yet, as debug APK builds were deferred by the user.
+
 ## Known limitations
 
-- Response status updates and suspicious-report flagging remain for Phase 5. Cloud deployment remains unverified.
+- The final rescue-mode UI and integrated staff workflow need device verification. Cloud deployment remains unverified.
 - Model assets total roughly 450 MiB before packaging. Memory use, first-use storage, latency and transcription under noise still need broader physical-device validation.
 - Anonymous accounts may be lost when app data is cleared. Session handling between public and rescue modes needs design and testing.
 - Trusted administrator provisioning and retention policy remain to be decided.

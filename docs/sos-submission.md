@@ -38,8 +38,9 @@ Version 1 reports omit `peopleBreakdown` and remain supported. Version 2 require
 
 - Anonymous users can create requests only for their own UID and read their own documents. History queries must filter by `ownerUid`.
 - Approved, active responders in verified, active organizations can read the pending queue. Query it with `status == PENDING`. Assigned reports are readable by their assigned organization. Platform admins can read all requests.
-- Owners may change a pending request to `CANCELLED` with a server `updatedAt`. All other client updates and deletions are denied for now.
-- In Phase 5, active approved responders in verified active organizations may atomically accept pending, unassigned requests. Acceptance sets the responding member and organization to the caller's own identity and organization and preserves the submitted data. Response transitions, flags and review decisions are reserved for subsequent milestones.
+- Owners may change a pending request to `CANCELLED` with a server `updatedAt`.
+- Active approved responders in verified active organizations may atomically accept pending, unassigned requests. Only the assigned eligible member may advance `ACCEPTED → RESPONDING → RESOLVED`.
+- Eligible responders may add a reasoned flag to a request they can access. The first flag opens independent review while preserving the response status. Platform review decisions are reserved for Phase 6. See [rescue-mode.md](rescue-mode.md).
 
 ## Retry behavior for the Android milestone
 

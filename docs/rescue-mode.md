@@ -16,6 +16,20 @@ The shared queue uses a query for pending status. The assignment list queries th
 
 Acceptance is online only. Cancellation of accepted reports and reassignment remain open policy decisions. Township names and reverse geocoding are deferred to the teammate working on location.
 
+## Response transitions
+
+The assigned, eligible member may advance `ACCEPTED → RESPONDING → RESOLVED`. Each step checks the current status, organization and assigned UID within a transaction. Other members in the same organization can read assignments. The Firestore rules prohibit skipping, reversing or modifying protected fields through the status transition. Resolved assignments appear in a separate filter.
+
+The citizen mode and rescue mode share the Material color scheme, header and dark mode preference. Rescue navigation provides a dashboard, available queue and organization assignments.
+
+## Suspicious report flags
+
+An eligible responder who can read a pending, accepted, responding or resolved SOS may flag it for platform review. The flag is stored at `sosRequests/{id}/flags/{memberUid}` with the caller UID, organization ID, a reason of 3–500 characters and a server timestamp. A member may create one immutable flag per request.
+
+The first flag atomically changes `reviewStatus` from `UNFLAGGED` to `UNDER_REVIEW`. Other eligible responders may add their own flags while review is open. Response status, assignment and original report content are preserved. Platform admins may inspect reasons for human review in Phase 6. The originator can read their own flag while eligible to access the SOS.
+
+Review decisions and reopening reviewed requests are deferred to Phase 6.
+
 ## Testing
 
-Run the existing SOS submission emulator test from the Firebase directory. It includes concurrent acceptance by two eligible organizations, denied attempts by unauthorized users, immutable report content and assigned organization isolation.
+Run the existing SOS submission emulator test from the Firebase directory. It includes concurrent acceptance, authorization, report immutability, assignment isolation, response status transitions, flag creation, privacy and independent review status.

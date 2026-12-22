@@ -33,10 +33,15 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-private val Navy = Color(0xFF152638)
+internal val Navy = Color(0xFF152638)
 private val Red = Color(0xFFC9232D)
 private val RedLight = Color(0xFFFFE1E2)
 private val Paper = Color(0xFFF2F4F7)
+
+internal fun kannLatColorScheme(dark: Boolean) =
+    if (dark) darkColorScheme(primary = Color(0xFFFFB3B6), background = Color(0xFF111B26),
+        surface = Color(0xFF1C2B3B), secondary = Color(0xFF9DCBFF))
+    else lightColorScheme(primary = Red, background = Paper, surface = Color.White, secondary = Color(0xFF235A83))
 
 @Composable
 private fun s(id: Int) = stringResource(id)
@@ -60,9 +65,7 @@ internal fun PublicApp(
     var submitDialog by remember { mutableStateOf(false) }
     var cancelId by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
-    val scheme = if (dark) darkColorScheme(primary = Color(0xFFFFB3B6), background = Color(0xFF111B26),
-        surface = Color(0xFF1C2B3B), secondary = Color(0xFF9DCBFF))
-    else lightColorScheme(primary = Red, background = Paper, surface = Color.White, secondary = Color(0xFF235A83))
+    val scheme = kannLatColorScheme(dark)
     fun back() {
         if (recording) onStop()
         else if (!busy) {
@@ -357,10 +360,16 @@ private fun deliveryLabel(report: LocalSos): Int = when (report.delivery) {
 
 @Composable
 private fun Header(page: PublicPage, onBack: () -> Unit) {
+    val home = page == PublicPage.HOME || page == PublicPage.SETTINGS
+    KannLatHeader(if (home) null else onBack, if (home) s(R.string.public_mode) else null)
+}
+
+@Composable
+internal fun KannLatHeader(onBack: (() -> Unit)?, modeLabel: String?) {
     Column(Modifier.fillMaxWidth().background(Navy).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (page != PublicPage.HOME && page != PublicPage.SETTINGS) {
+            if (onBack != null) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s(R.string.back), tint = Color.White) }
             } else {
                 Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Red), contentAlignment = Alignment.Center) {
@@ -373,9 +382,9 @@ private fun Header(page: PublicPage, onBack: () -> Unit) {
                 Text(s(R.string.subtitle), color = Color(0xFFD2DFEB), style = MaterialTheme.typography.bodySmall)
             }
         }
-        if (page == PublicPage.HOME || page == PublicPage.SETTINGS) {
+        if (modeLabel != null) {
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF263A50)).padding(12.dp)) {
-                Text(s(R.string.public_mode), color = Color(0xFFE0EAF4), style = MaterialTheme.typography.bodySmall)
+                Text(modeLabel, color = Color(0xFFE0EAF4), style = MaterialTheme.typography.bodySmall)
             }
         }
     }

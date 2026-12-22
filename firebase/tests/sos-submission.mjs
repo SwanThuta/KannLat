@@ -162,4 +162,66 @@ assert.equal(assignedFields.status.stringValue, "ACCEPTED");
 assert.equal(assignedFields.assignedMemberUid.stringValue, winningMember.uid);
 assert.equal(assignedFields.assignedOrganizationId.stringValue, winningOrg);
 await expect(await commit(owner.token, [write(`sosRequests/${raceId}`, { status: "CANCELLED" }, ["updatedAt"], true)]), 403, "owner cannot cancel accepted request");
-console.log("SOS submission, authorization, cancellation and concurrent acceptance passed.");
+const advance = (status, extra = {}) => write(`sosRequests/${raceId}`, { status, ...extra }, ["updatedAt"], true);
+const colleague = await account(true);
+await seed(`rescueMembers/${colleague.uid}`, { organizationId: winningOrg, role: "ORGANIZATION_ADMIN",
+  verificationStatus: "APPROVED", isActive: true });
+await expect(await read(colleague.token, raceId), 200, "same organization can read");
+await expect(await commit(colleague.token, [advance("RESPONDING")]), 403, "only assigned member may advance");
+await expect(await commit(losingMember.token, [advance("RESPONDING")]), 403, "other organization cannot advance");
+await expect(await commit(owner.token, [advance("RESPONDING")]), 403, "owner cannot advance");
+await expect(await commit(winningMember.token, [advance("RESOLVED")]), 403, "cannot skip responding");
+await expect(await commit(winningMember.token, [advance("RESPONDING", { reviewStatus: "CONFIRMED_FAKE" })]), 403, "response cannot modify review status");
+await expect(await commit(winningMember.token, [advance("RESPONDING", { assignedMemberUid: colleague.uid })]), 403, "response cannot reassign");
+await expect(await commit(winningMember.token, [advance("RESPONDING")]), 200, "assigned responder starts response");
+await expect(await commit(winningMember.token, [advance("ACCEPTED")]), 403, "cannot reverse response");
+await expect(await commit(winningMember.token, [advance("RESPONDING")]), 403, "cannot repeat transition");
+await expect(await commit("owner", [write(`rescueMembers/${winningMember.uid}`, { isActive: false }, [], true)]), 200, "suspend test responder");
+await expect(await commit(winningMember.token, [advance("RESOLVED")]), 403, "suspended assignment cannot advance");
+await expect(await commit("owner", [write(`rescueMembers/${winningMember.uid}`, { isActive: true }, [], true)]), 200, "restore test responder");
+await expect(await commit(winningMember.token, [advance("RESOLVED")]), 200, "assigned responder resolves");
+await expect(await commit(winningMember.token, [advance("RESPONDING")]), 403, "resolved status is terminal");
+const finalReport = await read(owner.token, raceId);
+await expect(finalReport, 200, "citizen reads resolved status");
+assert.equal((await finalReport.json()).fields.status.stringValue, "RESOLVED");
+const flaggedId = `${owner.uid}_${randomUUID()}`;
+await expect(await commit(owner.token, [create(flaggedId, data)]), 200, "create report for review");
+const flagWrite = (docId, member, organizationId, reason, extra = {}) =>
+  write(`sosRequests/${docId}/flags/${member.uid}`, {
+    flaggedBy: member.uid, organizationId, reason, ...extra,
+  }, ["createdAt"]);
+const openReview = (docId, extra = {}) =>
+  write(`sosRequests/${docId}`, { reviewStatus: "UNDER_REVIEW", ...extra }, ["updatedAt"], true);
+const flag = flagWrite(flaggedId, winningMember, winningOrg, "Conflicting incident details require review");
+await expect(await commit(winningMember.token, [openReview(flaggedId)]), 403, "review requires a flag");
+await expect(await commit(winningMember.token, [flag]), 403, "first flag requires review transition");
+await expect(await commit(winningMember.token, [openReview(flaggedId), flagWrite(flaggedId, winningMember, winningOrg, "   ")]), 403, "reason cannot be blank");
+await expect(await commit(winningMember.token, [openReview(flaggedId), flagWrite(flaggedId, winningMember, orgSuspended, "Reason")]), 403, "flag cannot spoof organization");
+await expect(await commit(winningMember.token, [openReview(flaggedId, { status: "CANCELLED" }), flag]), 403, "flag cannot cancel SOS");
+await expect(await commit(owner.token, [openReview(flaggedId), flagWrite(flaggedId, owner, winningOrg, "Reason")]), 403, "owner cannot flag");
+await expect(await commit(pending.token, [openReview(flaggedId), flagWrite(flaggedId, pending, orgA, "Reason")]), 403, "pending staff cannot flag");
+await expect(await commit(suspended.token, [openReview(flaggedId), flagWrite(flaggedId, suspended, orgSuspended, "Reason")]), 403, "suspended organization cannot flag");
+await expect(await commit(winningMember.token, [openReview(flaggedId), flag]), 200, "atomic first flag");
+const repeatFlag = await commit(winningMember.token, [flag]);
+assert.ok([403, 409].includes(repeatFlag.status), "only one flag per member");
+await expect(await commit(losingMember.token, [flagWrite(flaggedId, losingMember, racers[1 - winner][1], "Separate concern")]), 200, "second responder can flag ongoing review");
+const reviewSnapshot = await read(owner.token, flaggedId);
+await expect(reviewSnapshot, 200, "owner reads flagged request");
+const reviewFields = (await reviewSnapshot.json()).fields;
+assert.equal(reviewFields.status.stringValue, "PENDING");
+assert.equal(reviewFields.reviewStatus.stringValue, "UNDER_REVIEW");
+const available = await query(losingMember.token, "status", "PENDING");
+await expect(available, 200, "flagged request stays available");
+assert.ok((await available.json()).some(item => item.document?.name.endsWith("/" + flaggedId)));
+const flagUri = `${api}/sosRequests/${flaggedId}/flags/${winningMember.uid}`;
+const flagRead = token => fetch(flagUri, { headers: { Authorization: `Bearer ${token}` } });
+await expect(await flagRead(admin.token), 200, "platform admin can read reason");
+await expect(await flagRead(owner.token), 403, "citizen cannot read private flag");
+await expect(await flagRead(losingMember.token), 403, "other responder cannot read flag reason");
+await expect(await commit(winningMember.token, [write(`sosRequests/${flaggedId}/flags/${winningMember.uid}`,
+  { reason: "Changed" }, [], true)]), 403, "flag is immutable");
+await expect(await commit(winningMember.token, [write(`sosRequests/${flaggedId}`, { reviewStatus: "CONFIRMED_FAKE" }, ["updatedAt"], true)]), 403, "responder cannot decide review");
+await expect(await commit(winningMember.token, [accept(flaggedId, winningMember, winningOrg)]), 200, "under-review report may be accepted");
+await expect(await commit(winningMember.token, [write(`sosRequests/${flaggedId}`, { status: "RESPONDING" }, ["updatedAt"], true)]), 200, "under-review report may advance");
+await expect(await commit(losingMember.token, [flagWrite(raceId, losingMember, racers[1 - winner][1], "Reason"), openReview(raceId)]), 403, "other organization cannot flag assigned report");
+console.log("SOS submission, authorization, cancellation, concurrent acceptance, response transitions and flagging passed.");

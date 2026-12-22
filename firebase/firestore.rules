@@ -118,9 +118,47 @@ service cloud.firestore {
           'status', 'assignedOrganizationId', 'assignedMemberUid', 'updatedAt']) &&
         d.updatedAt == request.time;
     }
+    function advanceSos() {
+      let d = request.resource.data;
+      return activeResponder() &&
+        resource.data.assignedOrganizationId == ownOrg() &&
+        resource.data.assignedMemberUid == request.auth.uid &&
+        ((resource.data.status == 'ACCEPTED' && d.status == 'RESPONDING') ||
+          (resource.data.status == 'RESPONDING' && d.status == 'RESOLVED')) &&
+        d.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        d.updatedAt == request.time;
+    }
+    function responderCanReadData(data) {
+      return activeResponder() && (data.status == 'PENDING' ||
+        (data.assignedOrganizationId != null && data.assignedOrganizationId == ownOrg()));
+    }
     function responderCanReadSos() {
-      return activeResponder() && (resource.data.status == 'PENDING' ||
-        (resource.data.assignedOrganizationId != null && resource.data.assignedOrganizationId == ownOrg()));
+      return responderCanReadData(resource.data);
+    }
+    function flagPath(id, uid) {
+      return /databases/$(database)/documents/sosRequests/$(id)/flags/$(uid);
+    }
+    function openSosReview(id) {
+      let d = request.resource.data;
+      let flag = flagPath(id, request.auth.uid);
+      return responderCanReadSos() && resource.data.status != 'CANCELLED' &&
+        resource.data.reviewStatus == 'UNFLAGGED' && d.reviewStatus == 'UNDER_REVIEW' &&
+        d.diff(resource.data).affectedKeys().hasOnly(['reviewStatus', 'updatedAt']) &&
+        d.updatedAt == request.time && !exists(flag) && existsAfter(flag) &&
+        getAfter(flag).data.flaggedBy == request.auth.uid;
+    }
+    function createSosFlag(id, uid) {
+      let parent = get(sos(id)).data;
+      let d = request.resource.data;
+      return responderCanReadData(parent) && parent.status != 'CANCELLED' &&
+        parent.reviewStatus in ['UNFLAGGED', 'UNDER_REVIEW'] &&
+        getAfter(sos(id)).data.reviewStatus == 'UNDER_REVIEW' &&
+        uid == request.auth.uid &&
+        d.keys().hasOnly(['flaggedBy', 'organizationId', 'reason', 'createdAt']) &&
+        d.keys().hasAll(['flaggedBy', 'organizationId', 'reason', 'createdAt']) &&
+        d.flaggedBy == uid && d.organizationId == ownOrg() &&
+        d.reason is string && d.reason.size() >= 3 && d.reason.size() <= 500 &&
+        d.reason.matches('(?s).*\\S.*') && d.createdAt == request.time;
     }
     function pendingMembership(uid) {
       let d = request.resource.data;
@@ -232,7 +270,13 @@ service cloud.firestore {
       allow list: if (publicUser() && resource.data.ownerUid == request.auth.uid) ||
         platformAdmin() || responderCanReadSos();
       allow create: if createSos(id);
-      allow update: if cancelSos() || acceptSos();
+      allow update: if cancelSos() || acceptSos() || advanceSos() || openSosReview(id);
+      match /flags/{uid} {
+        allow get: if platformAdmin() ||
+          (request.auth != null && request.auth.uid == uid && responderCanReadData(get(sos(id)).data));
+        allow list: if platformAdmin();
+        allow create: if createSosFlag(id, uid);
+      }
     }
     match /organizationRequests/{uid} {
       allow read: if platformAdmin() || (staff() && request.auth.uid == uid);

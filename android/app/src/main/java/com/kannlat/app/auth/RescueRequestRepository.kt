@@ -17,6 +17,7 @@ internal data class RescueRequest(
     val location: String?,
     val gps: Map<String, Any>?,
     val status: String,
+    val reviewStatus: String,
     val createdAt: Long,
     val assignedMemberUid: String?
 )
@@ -48,6 +49,39 @@ class RescueRequestRepository(staffApp: FirebaseApp) {
             true
         }
 
+    internal fun advance(request: RescueRequest, member: RescueMember): Task<Boolean> =
+        db.runTransaction { transaction ->
+            val ref = requests.document(request.id)
+            val current = transaction.get(ref)
+            if (current.getString("assignedMemberUid") != member.uid ||
+                current.getString("assignedOrganizationId") != member.organizationId ||
+                current.getString("status") != request.status) return@runTransaction false
+            val next = nextResponseStatus(request.status) ?: return@runTransaction false
+            transaction.update(ref, mapOf("status" to next, "updatedAt" to FieldValue.serverTimestamp()))
+            true
+        }
+
+    internal fun flag(id: String, member: RescueMember, reason: String): Task<Boolean> =
+        db.runTransaction { transaction ->
+            val ref = requests.document(id)
+            val current = transaction.get(ref)
+            val review = current.getString("reviewStatus")
+            if (current.getString("status") == "CANCELLED" ||
+                review !in listOf("UNFLAGGED", "UNDER_REVIEW")) return@runTransaction false
+            val flag = ref.collection("flags").document(member.uid)
+            if (transaction.get(flag).exists()) return@runTransaction false
+            transaction.set(flag, mapOf(
+                "flaggedBy" to member.uid,
+                "organizationId" to member.organizationId,
+                "reason" to reason.trim(),
+                "createdAt" to FieldValue.serverTimestamp()
+            ))
+            if (review == "UNFLAGGED") transaction.update(ref, mapOf(
+                "reviewStatus" to "UNDER_REVIEW", "updatedAt" to FieldValue.serverTimestamp()
+            ))
+            true
+        }
+
     @Suppress("UNCHECKED_CAST")
     private fun toRequest(doc: DocumentSnapshot): RescueRequest = RescueRequest(
         doc.id, doc.getString("description").orEmpty(), doc.getString("originalTranscript"),
@@ -56,7 +90,14 @@ class RescueRequestRepository(staffApp: FirebaseApp) {
             if (key is String && value is Number) key to value.toLong() else null
         }.toMap(),
         doc.getString("locationDescription"), doc.get("gps") as? Map<String, Any>,
-        doc.getString("status").orEmpty(), doc.getTimestamp("createdAt")?.toDate()?.time ?: 0L,
+        doc.getString("status").orEmpty(), doc.getString("reviewStatus") ?: "UNFLAGGED",
+        doc.getTimestamp("createdAt")?.toDate()?.time ?: 0L,
         doc.getString("assignedMemberUid")
     )
+}
+
+internal fun nextResponseStatus(status: String): String? = when (status) {
+    "ACCEPTED" -> "RESPONDING"
+    "RESPONDING" -> "RESOLVED"
+    else -> null
 }

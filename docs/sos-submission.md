@@ -8,7 +8,7 @@
 4. **History and status UI** — show local, waiting, confirmed and failed states, list the owner's requests, and support pending cancellation.
 5. **Integration checks** — test offline recovery, repeated submission, identity persistence and access isolation on emulators and a phone.
 
-Milestones 1–4 are implemented locally. Milestone 5 includes physical-device and broader integration checks.
+Phase 4 is complete for the local scope. The user confirmed integration testing is complete. Cloud deployment remains pending.
 
 ## Document format
 

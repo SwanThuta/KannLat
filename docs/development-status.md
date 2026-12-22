@@ -60,7 +60,7 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 | 1 | Confirm architecture, Firebase project settings and local setup | Complete. |
 | 2 | Authentication, onboarding, roles and Security Rules | Onboarding and access management implemented and locally tested. Device testing and cloud deployment remain. |
 | 3 | Compose public SOS UI, recording service abstraction and review | Implemented and tested for local draft review. Burmese phone transcription passed in a user-reported test. |
-| 4 | Durable SOS upload, retry, status tracking and duplicate prevention | Milestones 1–4 implemented locally. Integration and device checks continue. |
+| 4 | Durable SOS upload, retry, status tracking and duplicate prevention | Complete. Integration testing reported complete by the user. |
 | 5 | Android rescue mode, organization management and atomic acceptance | Pending |
 | 6 | React platform admin portal and suspicious-report review | Pending |
 | 7 | Emulator, security, concurrency, offline and device tests | Pending |
@@ -76,8 +76,8 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 - Emulator microphone permission and the no-speech fallback were exercised. A processing escape lets users continue typing while a slow transcription or analysis finishes in the background.
 - A user reported good Burmese transcription accuracy on a physical Android phone. Noise and panic conditions were not tested.
 - Extractor keyword coverage may need further improvement. This remains follow-up work.
-- Physical-device GPS performance remains unverified.
-- Location capture now listens to available GPS and network providers, accepts recent accurate cached fixes, and waits up to 60 seconds for a fix. A simulated Yangon location was displayed with its accuracy and capture time. Physical-phone verification remains pending.
+- Detailed physical-device GPS performance results have not been provided.
+- Location capture now listens to available GPS and network providers, accepts recent accurate cached fixes, and waits up to 60 seconds for a fix. A simulated Yangon location was displayed with its accuracy and capture time.
 
 ## Phase 4 milestone 1
 
@@ -91,9 +91,14 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 - The history screen shows delivery and response status, refreshes the owner's reports and lets owners cancel pending requests. Staff authentication remains separate.
 - Android emulator testing verified a server-confirmed submission, pending cancellation, and offline queue recovery across an app restart followed by delivery after reconnection. Android 17 requires the emulator-only local-network permission for this test setup.
 
+## Phase 4 integration completion
+
+- The user confirmed integration testing is complete. Individual physical-device results were not supplied.
+- Phase 4 is complete for the agreed local scope. Cloud rule deployment remains pending.
+
 ## Known limitations
 
-- Rescue response and acceptance workflows remain for Phase 5. Cloud rules and physical-device delivery are unverified.
+- Rescue response and acceptance workflows remain for Phase 5. Cloud deployment remains unverified.
 - Model assets total roughly 450 MiB before packaging. Memory use, first-use storage, latency and transcription under noise still need broader physical-device validation.
 - Anonymous accounts may be lost when app data is cleared. Session handling between public and rescue modes needs design and testing.
 - Trusted administrator provisioning and retention policy remain to be decided.

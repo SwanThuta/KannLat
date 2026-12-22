@@ -96,6 +96,11 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 - The user confirmed integration testing is complete. Individual physical-device results were not supplied.
 - Phase 4 is complete for the agreed local scope. Cloud rule deployment remains pending.
 
+## People-count suggestions
+
+- The Android review form now suggests clear reported group sizes and age-group estimates when the extractor has no explicit total. Conflicting, approximate and health-subgroup-only counts remain blank for manual entry. The sender can edit every suggestion.
+- Android unit tests and Burmese and English extractor regression tests passed. The emulator review form filled 5 for “Five people are trapped.” Physical voice testing remains pending.
+
 ## Known limitations
 
 - Rescue response and acceptance workflows remain for Phase 5. Cloud deployment remains unverified.

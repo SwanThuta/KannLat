@@ -183,8 +183,7 @@ class MainActivity : ComponentActivity() {
                 if (isDestroyed || generation != reviewGeneration) return@runOnUiThread
                 busy = false
                 val type = result?.optString("disaster_type")?.takeUnless { it.isBlank() || it == "other" }
-                val people = result?.takeUnless { it.isNull("total_people") }?.optInt("total_people", -1)
-                    ?.takeIf { it >= 0 }?.toString()
+                val people = result?.let(::suggestedPeopleCount)?.toString()
                 val location = result?.takeUnless { it.isNull("descriptive_location") }?.optString("descriptive_location")
                 draft = current.copy(emergencyType = current.emergencyType.ifBlank { type ?: "" },
                     people = current.people.ifBlank { people ?: "" },

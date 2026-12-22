@@ -91,4 +91,5 @@
     <string name="required">Enter a description.</string>
     <string name="invalid_count">Enter a non-negative whole number.</string>
     <string name="source">The original transcript is kept.</string>
+    <string name="people_review_note">Check the suggested count before submitting. Leave blank if unknown.</string>
 </resources>

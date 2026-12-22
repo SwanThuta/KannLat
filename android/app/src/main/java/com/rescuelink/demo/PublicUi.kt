@@ -208,9 +208,12 @@ internal fun PublicApp(
                             }
                             Text(s(R.string.details), style = MaterialTheme.typography.titleMedium)
                             TypePicker(draft.emergencyType) { onDraft(draft.copy(emergencyType = it)) }
-                            OutlinedTextField(draft.people, { onDraft(draft.copy(people = it)) }, Modifier.fillMaxWidth(),
+                            OutlinedTextField(draft.people, { value ->
+                                normalizePeopleInput(value)?.let { onDraft(draft.copy(people = it)) }
+                            }, Modifier.fillMaxWidth(),
                                 label = { Text(s(R.string.people)) }, singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                            Text(s(R.string.people_review_note), style = MaterialTheme.typography.bodySmall)
                             OutlinedTextField(draft.location, { onDraft(draft.copy(location = it)) }, Modifier.fillMaxWidth(),
                                 label = { Text(s(R.string.location)) }, minLines = 2)
                             val fix = draft.fix

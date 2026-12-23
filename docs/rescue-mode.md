@@ -6,7 +6,9 @@
 2. Android pending SOS queue, organization assignments and acceptance.
 3. Response status updates from accepted to responding and resolved.
 4. Suspicious report flags with reason and independent review status.
-5. Rescue UI refinement, organization management integration and end-to-end device testing.
+5. Rescue UI refinement and organization management integration.
+
+Phase 5 implementation is complete. The user deferred integrated device testing and visual verification to Phase 7. Cloud deployment is scheduled for Phase 8.
 
 ## Acceptance contract
 
@@ -21,6 +23,8 @@ Acceptance is online only. Cancellation of accepted reports and reassignment rem
 The assigned, eligible member may advance `ACCEPTED → RESPONDING → RESOLVED`. Each step checks the current status, organization and assigned UID within a transaction. Other members in the same organization can read assignments. The Firestore rules prohibit skipping, reversing or modifying protected fields through the status transition. Resolved assignments appear in a separate filter.
 
 The citizen mode and rescue mode share the Material color scheme, header and dark mode preference. Rescue navigation provides a dashboard, available queue and organization assignments.
+
+The dashboard counts are loaded from the server and show a placeholder while unavailable. The queue supports emergency-type filtering, and organization assignments can be filtered by active or resolved status and the signed-in member. Request cards show a concise summary, with expandable details and contextual actions. Citizen and rescue modes share the same cards and status indicators, and rescue screens follow the user's language preference.
 
 ## Suspicious report flags
 

@@ -1,6 +1,7 @@
 package com.kannlat.app.auth
 
 import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -22,6 +23,8 @@ internal data class RescueRequest(
     val assignedMemberUid: String?
 )
 
+internal data class RescueSummary(val pending: Int, val active: Int, val resolved: Int)
+
 /** Rescue data always comes from the server through the separate staff app. */
 class RescueRequestRepository(staffApp: FirebaseApp) {
     private val db = FirebaseFirestore.getInstance(staffApp)
@@ -34,6 +37,18 @@ class RescueRequestRepository(staffApp: FirebaseApp) {
     internal fun assigned(organizationId: String): Task<List<RescueRequest>> = requests
         .whereEqualTo("assignedOrganizationId", organizationId).get(Source.SERVER)
         .continueWith { task -> task.result.documents.map(::toRequest).sortedByDescending { it.createdAt } }
+
+    internal fun summary(organizationId: String): Task<RescueSummary> {
+        val pending = pending()
+        val assigned = assigned(organizationId)
+        return Tasks.whenAll(pending, assigned).continueWith { completed ->
+            completed.result
+            val assignedRequests = assigned.result
+            RescueSummary(pending.result.size,
+                assignedRequests.count { it.status == "ACCEPTED" || it.status == "RESPONDING" },
+                assignedRequests.count { it.status == "RESOLVED" })
+        }
+    }
 
     internal fun accept(id: String, member: RescueMember): Task<Boolean> =
         db.runTransaction { transaction ->

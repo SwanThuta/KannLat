@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -12,7 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
@@ -64,6 +66,7 @@ internal fun PublicApp(
     var credits by remember { mutableStateOf(false) }
     var submitDialog by remember { mutableStateOf(false) }
     var cancelId by remember { mutableStateOf<String?>(null) }
+    var activeOnly by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scheme = kannLatColorScheme(dark)
     fun back() {
@@ -79,7 +82,8 @@ internal fun PublicApp(
         Column(Modifier.fillMaxSize().background(Navy).safeDrawingPadding()) {
             Header(page, onBack = { back() })
             Column(Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.background)) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                val pageScroll = remember(page) { ScrollState(0) }
+                Column(Modifier.fillMaxSize().verticalScroll(pageScroll).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (notice != null) {
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
@@ -91,6 +95,7 @@ internal fun PublicApp(
                     }
                     when (page) {
                         PublicPage.HOME -> {
+                            KannLatCard {
                             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -113,38 +118,48 @@ internal fun PublicApp(
                                 Text(s(R.string.home_hint), style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                             }
-                            SectionTitle(s(R.string.drafts))
-                            Card(Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    if (savedDraft == null) Text(s(R.string.no_draft))
+                            }
+                            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                KannLatMetric(s(R.string.public_active_reports), reports.count {
+                                    it.delivery == Delivery.SENT && it.active
+                                }.toString(), Modifier.weight(1f).fillMaxHeight())
+                                KannLatMetric(s(R.string.public_unsent_reports), reports.count {
+                                    it.delivery != Delivery.SENT
+                                }.toString(), Modifier.weight(1f).fillMaxHeight())
+                            }
+                            OutlinedButton(onClick = { onPage(PublicPage.HISTORY) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(s(R.string.history))
+                            }
+                            KannLatCard {
+                                    Text(s(R.string.drafts), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    if (savedDraft == null) Text(s(R.string.no_draft), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     else {
-                                        Text(savedDraft.description, maxLines = 3, style = MaterialTheme.typography.bodyLarge)
+                                        Text(savedDraft.description, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.bodyLarge)
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             TextButton(onClick = onOpen) { Text(s(R.string.open_draft)) }
                                             TextButton(onClick = { deleteDialog = true }) { Text(s(R.string.delete)) }
                                         }
                                     }
-                                }
                             }
                             OutlinedButton(onClick = onRescue, modifier = Modifier.fillMaxWidth()) { Text(s(R.string.rescue_team)) }
                         }
                         PublicPage.SETTINGS -> {
                             SectionTitle(s(R.string.settings))
-                            Card(Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            KannLatCard {
                                     Text(s(R.string.language), style = MaterialTheme.typography.titleMedium)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         FilterChip(selected = language == "my", onClick = { onLanguage("my") }, label = { Text(s(R.string.burmese)) })
                                         FilterChip(selected = language == "en", onClick = { onLanguage("en") }, label = { Text(s(R.string.english)) })
                                     }
-                                }
                             }
-                            Card(Modifier.fillMaxWidth()) {
-                                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            KannLatCard {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text(s(R.string.dark_mode), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                                     Switch(checked = dark, onCheckedChange = onDark)
                                 }
                             }
+                            OutlinedButton(onClick = onRescue, modifier = Modifier.fillMaxWidth()) { Text(s(R.string.rescue_team)) }
                             OutlinedButton(onClick = { credits = true }, modifier = Modifier.fillMaxWidth()) { Text(s(R.string.credits)) }
                         }
                         PublicPage.HISTORY -> {
@@ -153,17 +168,26 @@ internal fun PublicApp(
                                 Text(s(R.string.refresh))
                             }
                             if (historyLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                            if (reports.isEmpty()) Text(s(R.string.history_empty))
-                            reports.forEach { report ->
-                                Card(Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(report.draft.description, style = MaterialTheme.typography.titleMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = !activeOnly, onClick = { activeOnly = false }, label = { Text(s(R.string.filter_all)) })
+                                FilterChip(selected = activeOnly, onClick = { activeOnly = true }, label = { Text(s(R.string.rescue_active)) })
+                            }
+                            val visibleReports = if (activeOnly) reports.filter { it.active } else reports
+                            if (visibleReports.isEmpty() && !historyLoading) KannLatCard { Text(s(R.string.history_empty)) }
+                            visibleReports.forEach { report ->
+                                KannLatCard {
+                                        KannLatStatus(s(deliveryLabel(report)), report.delivery == Delivery.FAILED)
+                                        Text(s(emergencyTypeLabel(report.draft.emergencyType)), style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold)
+                                        Text(report.draft.description, style = MaterialTheme.typography.bodyLarge)
+                                        report.draft.location.takeIf { it.isNotBlank() }?.let {
+                                            Text(stringResource(R.string.rescue_location, it), style = MaterialTheme.typography.bodyMedium)
+                                        }
                                         Text(java.text.DateFormat.getDateTimeInstance().format(Date(report.createdAt)),
                                             style = MaterialTheme.typography.bodySmall)
                                         if (report.delivery == Delivery.SENT && report.status != null) {
                                             Text(s(R.string.sent), style = MaterialTheme.typography.bodySmall)
                                         }
-                                        Text(s(deliveryLabel(report)), color = MaterialTheme.colorScheme.primary)
                                         if (report.delivery == Delivery.FAILED) {
                                             TextButton(onClick = { onRetry(report.id) }) { Text(s(R.string.retry)) }
                                         }
@@ -172,7 +196,6 @@ internal fun PublicApp(
                                                 Text(s(R.string.cancel_request))
                                             }
                                         }
-                                    }
                                 }
                             }
                         }
@@ -203,12 +226,17 @@ internal fun PublicApp(
                         }
                         PublicPage.REVIEW -> {
                             SectionTitle(s(R.string.review))
+                            KannLatCard {
                             OutlinedTextField(draft.description, { onDraft(draft.copy(description = it)) },
                                 Modifier.fillMaxWidth(), label = { Text(s(R.string.description)) }, minLines = 4)
                             if (draft.originalTranscript.isNotBlank()) {
                                 Text(s(R.string.original), style = MaterialTheme.typography.titleMedium)
                                 Text(draft.originalTranscript)
                             }
+                            }
+                            val groups = draft.breakdown
+                            val groupsValid = groups.fits(draft.people.toLongOrNull())
+                            KannLatCard {
                             Text(s(R.string.details), style = MaterialTheme.typography.titleMedium)
                             TypePicker(draft.emergencyType) { onDraft(draft.copy(emergencyType = it)) }
                             OutlinedTextField(draft.people, { value ->
@@ -217,8 +245,11 @@ internal fun PublicApp(
                                 label = { Text(s(R.string.people)) }, singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                             Text(s(R.string.people_review_note), style = MaterialTheme.typography.bodySmall)
+                            }
+                            KannLatCard {
                             Text(s(R.string.people_groups), style = MaterialTheme.typography.titleMedium)
-                            val groups = draft.breakdown
+                            Text(s(R.string.age_groups), style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.secondary)
                             val groupFields = listOf(
                                 Triple(R.string.group_children, groups.children) { v: String -> groups.copy(children = v) },
                                 Triple(R.string.group_adults, groups.adults) { v: String -> groups.copy(adults = v) },
@@ -226,7 +257,7 @@ internal fun PublicApp(
                                 Triple(R.string.group_men, groups.men) { v: String -> groups.copy(men = v) },
                                 Triple(R.string.group_women, groups.women) { v: String -> groups.copy(women = v) }
                             )
-                            groupFields.forEach { (label, value, update) ->
+                            groupFields.take(3).forEach { (label, value, update) ->
                                 OutlinedTextField(value, { input ->
                                     normalizePeopleInput(input)?.let { onDraft(draft.copy(breakdown = update(it))) }
                                 }, Modifier.fillMaxWidth(), label = { Text(s(label)) }, singleLine = true,
@@ -238,13 +269,27 @@ internal fun PublicApp(
                                     Text(s(R.string.use_age_total))
                                 }
                             }
+                            HorizontalDivider()
+                            Text(s(R.string.gender_groups), style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.secondary)
+                            Text(s(R.string.gender_overlap_note), style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                groupFields.drop(3).forEach { (label, value, update) ->
+                                    OutlinedTextField(value, { input ->
+                                        normalizePeopleInput(input)?.let { onDraft(draft.copy(breakdown = update(it))) }
+                                    }, Modifier.weight(1f), label = { Text(s(label)) }, singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                }
+                            }
                             if (groups.men.isNotBlank() && groups.women.isNotBlank() && groups.genderSum() <= 1_000_000) {
                                 TextButton(onClick = { onDraft(draft.copy(people = groups.genderSum().toString())) }) {
                                     Text(s(R.string.use_gender_total))
                                 }
                             }
-                            val groupsValid = groups.fits(draft.people.toLongOrNull())
                             if (!groupsValid) Text(s(R.string.groups_invalid), color = MaterialTheme.colorScheme.error)
+                            }
+                            KannLatCard {
+                            Text(s(R.string.review_location_title), style = MaterialTheme.typography.titleMedium)
                             OutlinedTextField(draft.location, { onDraft(draft.copy(location = it)) }, Modifier.fillMaxWidth(),
                                 label = { Text(s(R.string.location)) }, minLines = 2)
                             val fix = draft.fix
@@ -259,11 +304,12 @@ internal fun PublicApp(
                                     Text(s(if (locating) R.string.gps_wait else R.string.gps))
                                 }
                             }
+                            }
                             Text(s(R.string.draft_notice), style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             val validCount = groupsValid && (draft.people.isBlank() || (draft.people.toIntOrNull()?.let { it >= 0 } == true))
                             if (!validCount) Text(s(R.string.invalid_count), color = MaterialTheme.colorScheme.error)
-                            Button(onClick = { if (savedDraft == null) onSave() else replaceDialog = true },
+                            OutlinedButton(onClick = { if (savedDraft == null) onSave() else replaceDialog = true },
                                 enabled = draft.description.isNotBlank() && validCount,
                                 modifier = Modifier.fillMaxWidth()) { Text(s(R.string.save_draft)) }
                             Button(onClick = { submitDialog = true }, enabled = draft.description.isNotBlank() && validCount,
@@ -284,7 +330,7 @@ internal fun PublicApp(
                     NavigationBarItem(selected = page == PublicPage.HOME, onClick = { onPage(PublicPage.HOME) },
                         icon = { Icon(Icons.Default.Home, null) }, label = { Text(s(R.string.home)) })
                     NavigationBarItem(selected = page == PublicPage.HISTORY, onClick = { onPage(PublicPage.HISTORY) },
-                        icon = { Icon(Icons.Default.List, null) }, label = { Text(s(R.string.history)) })
+                        icon = { Icon(Icons.AutoMirrored.Filled.List, null) }, label = { Text(s(R.string.history)) })
                     NavigationBarItem(selected = page == PublicPage.SETTINGS, onClick = { onPage(PublicPage.SETTINGS) },
                         icon = { Icon(Icons.Default.Settings, null) }, label = { Text(s(R.string.settings)) })
                 }
@@ -392,7 +438,7 @@ internal fun KannLatHeader(onBack: (() -> Unit)?, modeLabel: String?) {
 
 @Composable
 private fun SectionTitle(title: String) {
-    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    KannLatSectionTitle(title)
 }
 
 @Composable

@@ -11,18 +11,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -38,18 +44,25 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.rescuelink.demo.KannLatHeader
+import com.rescuelink.demo.KannLatCard
+import com.rescuelink.demo.KannLatMetric
+import com.rescuelink.demo.KannLatSectionTitle
+import com.rescuelink.demo.KannLatStatus
+import com.rescuelink.demo.emergencyTypeLabel
 import com.rescuelink.demo.Navy
 import com.rescuelink.demo.R
 import com.rescuelink.demo.kannLatColorScheme
@@ -70,12 +83,17 @@ class RescueAccessActivity : ComponentActivity() {
     private var pendingMembers by mutableStateOf<List<PendingMember>>(emptyList())
     private var approvedMember: RescueMember? = null
     private var requests by mutableStateOf<List<RescueRequest>>(emptyList())
+    private var requestsLoaded by mutableStateOf(false)
     private var showAssigned by mutableStateOf(false)
     private var acceptDecision by mutableStateOf<RescueRequest?>(null)
     private var advanceDecision by mutableStateOf<RescueRequest?>(null)
     private var flagDecision by mutableStateOf<RescueRequest?>(null)
     private var flagReason by mutableStateOf("")
     private var responseFilter by mutableStateOf<String?>(null)
+    private var typeFilter by mutableStateOf<String?>(null)
+    private var onlyMine by mutableStateOf(false)
+    private var summary by mutableStateOf<RescueSummary?>(null)
+    private var summaryLoading by mutableStateOf(false)
 
     override fun attachBaseContext(newBase: Context) {
         val language = newBase.getSharedPreferences("public_ui", MODE_PRIVATE).getString("language", "my") ?: "my"
@@ -98,15 +116,16 @@ class RescueAccessActivity : ComponentActivity() {
                     onBack = if (approvedScreen) null else ({ finish() }),
                     modeLabel = stringResource(R.string.rescue_mode)
                 )
+                val pageScroll = remember(page, showAssigned) { ScrollState(0) }
                 Column(
                     Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.background)
-                        .verticalScroll(rememberScrollState()).padding(20.dp),
+                        .verticalScroll(pageScroll).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     message?.let { Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                         Text(it, Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onSecondaryContainer)
                     } }
-                    if (busy) CircularProgressIndicator()
+                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     when (page) {
                         AccessPage.LOGIN, AccessPage.REGISTER -> CredentialsForm(
                             register = page == AccessPage.REGISTER,
@@ -121,49 +140,70 @@ class RescueAccessActivity : ComponentActivity() {
                             EnrollmentForm(organizations, !busy) { name, orgId ->
                                 submitMembership(name, orgId)
                             }
-                            TextButton(onClick = { refreshAccess() }, enabled = !busy) { Text("ပြန်စစ်ရန် / Refresh") }
+                            TextButton(onClick = { refreshAccess() }, enabled = !busy) { Text(stringResource(R.string.refresh)) }
                             TextButton(onClick = { message = null; page = AccessPage.ORGANIZATION }, enabled = !busy) {
-                                Text("အဖွဲ့အစည်းအသစ် မှတ်ပုံတင်ရန် / Request a new organization")
+                                Text(stringResource(R.string.rescue_new_org))
                             }
                         }
                         AccessPage.ORGANIZATION -> {
                             OrganizationForm(!busy) { name, organization -> submitOrganization(name, organization) }
                             TextButton(onClick = { page = AccessPage.ENROLL; message = null }, enabled = !busy) {
-                                Text("Back to membership")
+                                Text(stringResource(R.string.rescue_back_membership))
                             }
                         }
                         AccessPage.ORG_PENDING -> {
-                            Text("အဖွဲ့အစည်း အတည်ပြုချက် စောင့်ဆိုင်းနေပါသည်။")
-                            Text("Your organization request is awaiting platform review.")
-                            TextButton(onClick = { refreshAccess() }, enabled = !busy) { Text("Refresh") }
+                            KannLatCard {
+                                KannLatStatus(stringResource(R.string.pending))
+                                Text(stringResource(R.string.rescue_org_pending), style = MaterialTheme.typography.titleMedium)
+                                OutlinedButton(onClick = { refreshAccess() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.refresh))
+                                }
+                            }
                         }
                         AccessPage.PENDING -> {
-                            Text("အတည်ပြုချက် စောင့်ဆိုင်းနေပါသည်။")
-                            Text("Your membership is awaiting approval.")
-                            TextButton(onClick = { refreshAccess() }, enabled = !busy) { Text("ပြန်စစ်ရန် / Refresh") }
+                            KannLatCard {
+                                KannLatStatus(stringResource(R.string.pending))
+                                Text(stringResource(R.string.rescue_membership_pending), style = MaterialTheme.typography.titleMedium)
+                                OutlinedButton(onClick = { refreshAccess() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.refresh))
+                                }
+                            }
                         }
                         AccessPage.APPROVED -> {
-                            Text(stringResource(R.string.rescue_dashboard), style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold)
-                            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            KannLatSectionTitle(stringResource(R.string.rescue_dashboard))
+                            KannLatCard {
                                     Text(approvedOrganization, style = MaterialTheme.typography.titleLarge)
-                                    Text(stringResource(R.string.rescue_approved), color = MaterialTheme.colorScheme.secondary)
-                                }
+                                    Text(stringResource(if (canManageMembers) R.string.rescue_admin_role else R.string.rescue_member_role))
+                                    KannLatStatus(stringResource(R.string.rescue_approved))
+                            }
+                            if (summaryLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                KannLatMetric(stringResource(R.string.rescue_dashboard_pending),
+                                    summary?.pending?.toString() ?: "—", Modifier.weight(1f).fillMaxHeight())
+                                KannLatMetric(stringResource(R.string.rescue_dashboard_active),
+                                    summary?.active?.toString() ?: "—", Modifier.weight(1f).fillMaxHeight())
+                            }
+                            KannLatMetric(stringResource(R.string.rescue_dashboard_resolved),
+                                summary?.resolved?.toString() ?: "—", Modifier.fillMaxWidth())
+                            TextButton(onClick = { loadSummary() }, enabled = !busy && !summaryLoading) {
+                                Text(stringResource(R.string.refresh))
+                            }
+                            Button(onClick = { loadRequests(false) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.rescue_available))
+                            }
+                            OutlinedButton(onClick = { loadRequests(true) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.rescue_assignments))
                             }
                             if (canManageMembers) {
                                 OutlinedButton(onClick = { showMembers() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                                     Text(stringResource(R.string.rescue_members))
                                 }
                             }
-                            Button(onClick = { loadRequests(false) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                                Text(stringResource(R.string.rescue_available))
-                            }
                         }
                         AccessPage.QUEUE -> {
-                            Text(stringResource(if (showAssigned) R.string.rescue_assignments else R.string.rescue_available),
-                                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            KannLatSectionTitle(stringResource(if (showAssigned) R.string.rescue_assignments else R.string.rescue_available))
                             Text(approvedOrganization, style = MaterialTheme.typography.bodyMedium)
+                            KannLatCard {
                             if (showAssigned) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf(null to R.string.rescue_active, "RESOLVED" to R.string.resolved).forEach { (status, label) ->
@@ -172,54 +212,82 @@ class RescueAccessActivity : ComponentActivity() {
                                             label = { Text(stringResource(label)) })
                                     }
                                 }
+                                FilterChip(selected = onlyMine, onClick = { onlyMine = !onlyMine },
+                                    label = { Text(stringResource(R.string.rescue_my_assignments)) })
                             }
+                            RescueTypeFilter(typeFilter) { typeFilter = it }
                             OutlinedButton(onClick = { loadRequests(showAssigned) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(R.string.refresh))
                             }
-                            val visible = if (!showAssigned) requests else requests.filter {
-                                if (responseFilter == "RESOLVED") it.status == "RESOLVED" else it.status != "RESOLVED"
                             }
-                            if (!busy && visible.isEmpty()) Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                                Text(stringResource(R.string.history_empty), Modifier.padding(16.dp))
+                            val visible = requests.filter { request ->
+                                val matchesType = typeFilter == null || (if (typeFilter == "") request.emergencyType.isNullOrBlank()
+                                    else request.emergencyType == typeFilter)
+                                val matchesStatus = !showAssigned || (if (responseFilter == "RESOLVED")
+                                    request.status == "RESOLVED" else request.status in listOf("ACCEPTED", "RESPONDING"))
+                                matchesType && matchesStatus && (!showAssigned || !onlyMine || request.assignedMemberUid == approvedMember?.uid)
+                            }
+                            if (!busy && requestsLoaded) Text(stringResource(R.string.rescue_request_count, visible.size),
+                                style = MaterialTheme.typography.labelLarge)
+                            if (!busy && requestsLoaded && visible.isEmpty()) KannLatCard {
+                                Text(stringResource(R.string.history_empty))
                             }
                             visible.forEach { request ->
+                                key(request.id) {
                                 val ownAssignment = request.assignedMemberUid == approvedMember?.uid
                                 RescueRequestCard(request, !busy && !showAssigned,
                                     !busy && showAssigned && ownAssignment,
                                     canFlag = !busy && request.status != "CANCELLED" &&
                                         request.reviewStatus in listOf("UNFLAGGED", "UNDER_REVIEW"),
+                                    ownAssignment = ownAssignment,
                                     accept = { acceptDecision = request }, advance = { advanceDecision = request },
                                     flag = { flagReason = ""; flagDecision = request })
+                                }
                             }
                         }
                         AccessPage.MEMBERS -> {
-                            Text("အဖွဲ့ဝင်လျှောက်လွှာများ / Pending members")
-                            if (pendingMembers.isEmpty()) Text("No pending members.")
+                            KannLatSectionTitle(stringResource(R.string.rescue_pending_members))
+                            Text(approvedOrganization, style = MaterialTheme.typography.bodyMedium)
+                            OutlinedButton(onClick = { showMembers() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.refresh))
+                            }
+                            if (!busy && pendingMembers.isEmpty() && message == null) KannLatCard {
+                                Text(stringResource(R.string.rescue_no_pending_members))
+                            }
                             pendingMembers.forEach { member ->
-                                Text("${member.name} · ${member.email}")
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton(onClick = { reviewDecision = member to true }, enabled = !busy) { Text("Approve") }
-                                    TextButton(onClick = { reviewDecision = member to false }, enabled = !busy) { Text("Reject") }
+                                KannLatCard {
+                                    Text(member.name, style = MaterialTheme.typography.titleMedium)
+                                    Text(member.email, style = MaterialTheme.typography.bodyMedium)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = { reviewDecision = member to true }, enabled = !busy) { Text(stringResource(R.string.rescue_approve)) }
+                                        OutlinedButton(onClick = { reviewDecision = member to false }, enabled = !busy) { Text(stringResource(R.string.rescue_reject)) }
+                                    }
                                 }
                             }
-                            TextButton(onClick = { refreshAccess() }, enabled = !busy) { Text("Back") }
+                            TextButton(onClick = { refreshAccess() }, enabled = !busy) { Text(stringResource(R.string.back)) }
                         }
                         AccessPage.DENIED -> {
-                            Text("အကောင့်အသုံးပြုခွင့် မရှိပါ။ / Access unavailable")
-                            TextButton(onClick = { refreshAccess() }, enabled = !busy) { Text("Refresh") }
+                            KannLatCard {
+                                KannLatStatus(stringResource(R.string.rescue_access_denied), attention = true)
+                                OutlinedButton(onClick = { refreshAccess() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.refresh))
+                                }
+                            }
                         }
-                        AccessPage.PLATFORM -> Text("Platform administrators use the web portal.")
+                        AccessPage.PLATFORM -> Text(stringResource(R.string.rescue_platform_portal))
                     }
                     if (auth.staffUser != null) {
                         TextButton(onClick = {
                             auth.signOutStaff()
                             requests = emptyList()
+                            summary = null
+                            pendingMembers = emptyList()
                             approvedMember = null
                             message = null
                             page = AccessPage.LOGIN
-                        }, enabled = !busy) { Text("ထွက်ရန် / Sign out") }
+                        }, enabled = !busy) { Text(stringResource(R.string.rescue_sign_out)) }
                     }
-                    TextButton(onClick = { finish() }) { Text("ပြန်သွားရန် / Back") }
+                    TextButton(onClick = { finish() }) { Text(stringResource(R.string.rescue_return_public)) }
                 }
                 if (approvedScreen) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
@@ -228,7 +296,7 @@ class RescueAccessActivity : ComponentActivity() {
                             icon = { Icon(Icons.Default.Home, null) }, label = { Text(stringResource(R.string.home)) })
                         NavigationBarItem(selected = page == AccessPage.QUEUE && !showAssigned,
                             onClick = { loadRequests(false) }, enabled = !busy,
-                            icon = { Icon(Icons.Default.List, null) }, label = { Text(stringResource(R.string.rescue_queue_tab)) })
+                            icon = { Icon(Icons.AutoMirrored.Filled.List, null) }, label = { Text(stringResource(R.string.rescue_queue_tab)) })
                         NavigationBarItem(selected = page == AccessPage.QUEUE && showAssigned,
                             onClick = { loadRequests(true) }, enabled = !busy,
                             icon = { Icon(Icons.Default.CheckCircle, null) }, label = { Text(stringResource(R.string.rescue_assigned_tab)) })
@@ -238,14 +306,14 @@ class RescueAccessActivity : ComponentActivity() {
                 reviewDecision?.let { (member, approve) ->
                     AlertDialog(
                         onDismissRequest = { reviewDecision = null },
-                        title = { Text(if (approve) "Approve membership?" else "Reject membership?") },
+                        title = { Text(stringResource(if (approve) R.string.rescue_approve_confirm else R.string.rescue_reject_confirm)) },
                         text = { Text("${member.name} · ${member.email}") },
                         confirmButton = {
                             TextButton(onClick = { reviewDecision = null; reviewMember(member.uid, approve) }) {
-                                Text(if (approve) "Approve" else "Reject")
+                                Text(stringResource(if (approve) R.string.rescue_approve else R.string.rescue_reject))
                             }
                         },
-                        dismissButton = { TextButton(onClick = { reviewDecision = null }) { Text("Cancel") } }
+                        dismissButton = { TextButton(onClick = { reviewDecision = null }) { Text(stringResource(R.string.cancel)) } }
                     )
                 }
                 acceptDecision?.takeIf { selected -> requests.any { it.id == selected.id } }?.let { request ->
@@ -316,8 +384,7 @@ class RescueAccessActivity : ComponentActivity() {
         task.addOnCompleteListener(this) { result ->
             busy = false
             if (result.isSuccessful) refreshAccess()
-            else message = if (register) "Account creation failed. Check your email, password or connection."
-                else "Sign-in failed. Check your credentials or connection."
+            else message = getString(if (register) R.string.rescue_register_error else R.string.rescue_login_error)
         }
     }
 
@@ -332,7 +399,7 @@ class RescueAccessActivity : ComponentActivity() {
             busy = false
             if (!result.isSuccessful) {
                 page = AccessPage.DENIED
-                message = "Could not verify access. Check your connection and refresh."
+                message = getString(R.string.rescue_verify_error)
                 return@addOnCompleteListener
             }
             when (val access = result.result) {
@@ -347,7 +414,23 @@ class RescueAccessActivity : ComponentActivity() {
                     managedOrganization = access.organization.id
                     canManageMembers = access.member.role == MemberRole.ORGANIZATION_ADMIN
                     page = AccessPage.APPROVED
+                    loadSummary()
                 }
+            }
+        }
+    }
+
+    private fun loadSummary() {
+        val member = approvedMember ?: return
+        if (auth.staffUser?.uid != member.uid) return
+        summary = null
+        summaryLoading = true
+        message = null
+        auth.rescueRequests.summary(member.organizationId).addOnCompleteListener(this) { result ->
+            if (page == AccessPage.APPROVED && auth.staffUser?.uid == member.uid) {
+                summaryLoading = false
+                if (result.isSuccessful) summary = result.result
+                else message = getString(R.string.rescue_summary_error)
             }
         }
     }
@@ -356,6 +439,11 @@ class RescueAccessActivity : ComponentActivity() {
         val member = approvedMember ?: return
         if (auth.staffUser?.uid != member.uid) return
         requests = emptyList()
+        requestsLoaded = false
+        if (page != AccessPage.QUEUE || showAssigned != assigned) {
+            typeFilter = null
+            onlyMine = false
+        }
         showAssigned = assigned
         page = AccessPage.QUEUE
         busy = true
@@ -364,7 +452,10 @@ class RescueAccessActivity : ComponentActivity() {
             else auth.rescueRequests.pending()
         task.addOnCompleteListener(this) { result ->
             busy = false
-            if (result.isSuccessful) requests = result.result
+            if (result.isSuccessful) {
+                requests = result.result
+                requestsLoaded = true
+            }
             else message = getString(R.string.rescue_load_error)
         }
     }
@@ -409,6 +500,10 @@ class RescueAccessActivity : ComponentActivity() {
 
     override fun onStop() {
         requests = emptyList()
+        requestsLoaded = false
+        summary = null
+        summaryLoading = false
+        pendingMembers = emptyList()
         acceptDecision = null
         advanceDecision = null
         flagDecision = null
@@ -419,6 +514,7 @@ class RescueAccessActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (page == AccessPage.QUEUE) loadRequests(showAssigned)
+        else if (page == AccessPage.APPROVED || page == AccessPage.MEMBERS) refreshAccess()
     }
 
     private fun loadOrganizations() {
@@ -427,7 +523,7 @@ class RescueAccessActivity : ComponentActivity() {
         auth.roles.listOrganizations().addOnCompleteListener(this) { result ->
             busy = false
             if (result.isSuccessful) organizations = result.result
-            else message = "Could not load organizations. Check your connection and refresh."
+            else message = getString(R.string.rescue_org_load_error)
         }
     }
 
@@ -440,7 +536,7 @@ class RescueAccessActivity : ComponentActivity() {
             busy = false
             if (result.isSuccessful) page = AccessPage.PENDING
             else {
-                message = "Membership request failed. Refresh to check its status."
+                message = getString(R.string.rescue_membership_error)
             }
         }
     }
@@ -453,18 +549,19 @@ class RescueAccessActivity : ComponentActivity() {
         auth.roles.requestOrganization(user.uid, email, name, organization).addOnCompleteListener(this) { result ->
             busy = false
             if (result.isSuccessful) page = AccessPage.ORG_PENDING
-            else message = "Organization request failed. Return and refresh to check its status."
+            else message = getString(R.string.rescue_org_request_error)
         }
     }
 
     private fun showMembers() {
         busy = true
         message = null
+        pendingMembers = emptyList()
         page = AccessPage.MEMBERS
         auth.roles.pendingMembers(managedOrganization).addOnCompleteListener(this) { result ->
             busy = false
             if (result.isSuccessful) pendingMembers = result.result
-            else message = "Could not load membership requests."
+            else message = getString(R.string.rescue_members_load_error)
         }
     }
 
@@ -474,25 +571,36 @@ class RescueAccessActivity : ComponentActivity() {
         auth.roles.reviewMember(actor.uid, managedOrganization, uid, approve).addOnCompleteListener(this) { result ->
             busy = false
             if (result.isSuccessful) showMembers()
-            else message = "Review failed. Refresh the membership list and try again."
+            else message = getString(R.string.rescue_member_review_error)
+        }
+    }
+}
+
+@Composable
+private fun RescueTypeFilter(selected: String?, onSelect: (String?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val types = listOf(null, "", "flood", "fire", "earthquake", "landslide", "storm", "other")
+    Text(stringResource(R.string.rescue_filter_type), style = MaterialTheme.typography.labelLarge)
+    Column {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(if (selected == null) R.string.filter_all else emergencyTypeLabel(selected)))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            types.forEach { type ->
+                DropdownMenuItem(text = {
+                    Text(stringResource(if (type == null) R.string.filter_all else emergencyTypeLabel(type)))
+                }, onClick = { onSelect(type); expanded = false })
+            }
         }
     }
 }
 
 @Composable
 private fun RescueRequestCard(request: RescueRequest, canAccept: Boolean, canAdvance: Boolean,
-                              canFlag: Boolean, accept: () -> Unit, advance: () -> Unit, flag: () -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val type = when (request.emergencyType) {
-                "flood" -> R.string.flood
-                "fire" -> R.string.fire
-                "earthquake" -> R.string.earthquake
-                "landslide" -> R.string.landslide
-                "storm" -> R.string.storm
-                "other" -> R.string.other
-                else -> R.string.unknown
-            }
+                              canFlag: Boolean, ownAssignment: Boolean,
+                              accept: () -> Unit, advance: () -> Unit, flag: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    KannLatCard {
             val status = when (request.status) {
                 "PENDING" -> R.string.pending
                 "ACCEPTED" -> R.string.accepted
@@ -501,19 +609,30 @@ private fun RescueRequestCard(request: RescueRequest, canAccept: Boolean, canAdv
                 "CANCELLED" -> R.string.cancelled
                 else -> R.string.unknown
             }
-            Text(stringResource(type), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(stringResource(status), color = MaterialTheme.colorScheme.secondary,
-                style = MaterialTheme.typography.labelLarge)
+            KannLatStatus(stringResource(status), attention = request.status == "PENDING")
             if (request.reviewStatus == "UNDER_REVIEW") {
-                Text(stringResource(R.string.rescue_under_review), color = MaterialTheme.colorScheme.secondary,
-                    style = MaterialTheme.typography.labelLarge)
+                KannLatStatus(stringResource(R.string.rescue_under_review), attention = true)
             }
-            Text(request.description)
+            Text(stringResource(emergencyTypeLabel(request.emergencyType)),
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            if (request.createdAt > 0) Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(request.createdAt)),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (request.assignedMemberUid != null) {
+                Text(stringResource(if (ownAssignment) R.string.rescue_own_assignment else R.string.rescue_team_assignment),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+            }
+            Text(request.description, maxLines = if (expanded) Int.MAX_VALUE else 3,
+                overflow = if (expanded) TextOverflow.Clip else TextOverflow.Ellipsis)
             Text(stringResource(R.string.rescue_people, request.people?.toString() ?: stringResource(R.string.unknown)))
+            request.location?.let { Text(stringResource(R.string.rescue_location, it), maxLines = if (expanded) Int.MAX_VALUE else 2,
+                overflow = TextOverflow.Ellipsis) }
+            if (expanded) {
             val labels = mapOf("children" to R.string.group_children, "adults" to R.string.group_adults,
                 "elderly" to R.string.group_elderly, "men" to R.string.group_men, "women" to R.string.group_women)
-            labels.forEach { (key, label) -> request.groups[key]?.let { Text("${stringResource(label)} · $it") } }
-            request.location?.let { Text(stringResource(R.string.rescue_location, it)) }
+            if (request.groups.isNotEmpty()) {
+                Text(stringResource(R.string.people_groups), style = MaterialTheme.typography.titleMedium)
+                labels.forEach { (key, label) -> request.groups[key]?.let { Text("${stringResource(label)} · $it") } }
+            }
             request.gps?.let {
                 Text("GPS: ${it["latitude"]}, ${it["longitude"]} (±${it["accuracyMeters"]} m)")
             }
@@ -521,8 +640,10 @@ private fun RescueRequestCard(request: RescueRequest, canAccept: Boolean, canAdv
                 Text(stringResource(R.string.original), style = MaterialTheme.typography.labelLarge)
                 Text(it)
             }
-            if (request.createdAt > 0) Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(request.createdAt)),
-                style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = { expanded = !expanded }) {
+                Text(stringResource(if (expanded) R.string.rescue_hide_details else R.string.rescue_show_details))
+            }
             if (canAccept) Button(onClick = accept, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.rescue_accept))
             }
@@ -530,10 +651,9 @@ private fun RescueRequestCard(request: RescueRequest, canAccept: Boolean, canAdv
             if (canAdvance && next != null) Button(onClick = advance, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(if (next == "RESPONDING") R.string.rescue_start else R.string.rescue_resolve))
             }
-            if (canFlag) OutlinedButton(onClick = flag, modifier = Modifier.fillMaxWidth()) {
+            if (canFlag && expanded) OutlinedButton(onClick = flag, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.rescue_flag_title))
             }
-        }
     }
 }
 
@@ -541,14 +661,14 @@ private fun RescueRequestCard(request: RescueRequest, canAccept: Boolean, canAdv
 private fun OrganizationForm(enabled: Boolean, submit: (String, String) -> Unit) {
     var name by remember { mutableStateOf("") }
     var organization by remember { mutableStateOf("") }
-    Text("အဖွဲ့အစည်း လျှောက်ထားရန် / Request organization", style = MaterialTheme.typography.titleLarge)
-    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("အမည် / Contact name") },
+    Text(stringResource(R.string.rescue_request_org), style = MaterialTheme.typography.titleLarge)
+    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.rescue_contact_name)) },
         singleLine = true, enabled = enabled)
     OutlinedTextField(organization, { organization = it }, Modifier.fillMaxWidth(),
-        label = { Text("အဖွဲ့အစည်းအမည် / Organization name") }, singleLine = true, enabled = enabled)
+        label = { Text(stringResource(R.string.rescue_org_name)) }, singleLine = true, enabled = enabled)
     Button(onClick = { submit(name.trim(), organization.trim()) }, enabled = enabled &&
         name.trim().length in 2..100 && organization.trim().length in 2..120,
-        modifier = Modifier.fillMaxWidth()) { Text("Submit for review") }
+        modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.rescue_submit_review)) }
 }
 
 @Composable
@@ -560,20 +680,20 @@ private fun CredentialsForm(
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    Text(if (register) "အကောင့်ဖွင့်ရန် / Create staff account" else "အကောင့်ဝင်ရန် / Staff sign-in",
+    Text(stringResource(if (register) R.string.rescue_create_account else R.string.rescue_staff_sign_in),
         style = MaterialTheme.typography.titleLarge)
-    OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("Email") },
+    OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.rescue_email)) },
         singleLine = true, enabled = enabled, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-    OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("စကားဝှက် / Password") },
+    OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.rescue_password)) },
         singleLine = true, enabled = enabled, visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
     Button(onClick = { submit(email.trim(), password) }, enabled = enabled &&
         Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() && password.length >= 6,
         modifier = Modifier.fillMaxWidth()) {
-        Text(if (register) "Create account" else "Sign in")
+        Text(stringResource(if (register) R.string.rescue_register else R.string.rescue_sign_in))
     }
     TextButton(onClick = switch, enabled = enabled) {
-        Text(if (register) "Already registered? Sign in" else "New rescue member? Register")
+        Text(stringResource(if (register) R.string.rescue_already_registered else R.string.rescue_register_prompt))
     }
 }
 
@@ -585,11 +705,11 @@ private fun EnrollmentForm(
 ) {
     var name by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<String?>(null) }
-    Text("အဖွဲ့ဝင်လျှောက်ထားရန် / Request membership", style = MaterialTheme.typography.titleLarge)
-    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("အမည် / Name") },
+    Text(stringResource(R.string.rescue_request_membership), style = MaterialTheme.typography.titleLarge)
+    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.rescue_name)) },
         singleLine = true, enabled = enabled)
-    Text("အဖွဲ့အစည်း ရွေးပါ / Select an organization")
-    if (organizations.isEmpty()) Text("No verified organizations are available yet.")
+    Text(stringResource(R.string.rescue_select_org))
+    if (organizations.isEmpty()) Text(stringResource(R.string.rescue_no_orgs))
     organizations.forEach { org ->
         Row {
             RadioButton(selected == org.id, onClick = { selected = org.id }, enabled = enabled)
@@ -598,5 +718,5 @@ private fun EnrollmentForm(
     }
     Button(onClick = { selected?.let { submit(name.trim(), it) } },
         enabled = enabled && name.trim().length in 2..100 && selected != null,
-        modifier = Modifier.fillMaxWidth()) { Text("Submit request") }
+        modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.rescue_submit_membership)) }
 }

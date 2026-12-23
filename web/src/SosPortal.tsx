@@ -153,8 +153,8 @@ function SosDetail({ row, t, uid, organization, member, orgName, memberName, clo
       <dt>{t("Reviewed address", "စစ်ဆေးထားသော လိပ်စာ")}</dt><dd>{["region", "township", "ward", "street"].map((key) => row.locationAddress?.[key]).filter(Boolean).join(" · ") || unknown}</dd>
       <dt>{t("GPS coordinates", "GPS တည်နေရာ")}</dt><dd>{row.gps ? `${row.gps.latitude}, ${row.gps.longitude} (±${row.gps.accuracyMeters} m)` : unknown}</dd>
       {row.gps && <><dt>{t("GPS captured", "GPS ရယူချိန်")}</dt><dd>{dateText(row.gps.capturedAt, t)}</dd></>}
-      <dt>{t("Assigned organization", "တာဝန်ပေးထားသော အဖွဲ့အစည်း")}</dt><dd>{organization} <small>{row.assignedOrganizationId}</small></dd>
-      <dt>{t("Assigned responder", "တာဝန်ပေးထားသော ကယ်ဆယ်သူ")}</dt><dd>{member} <small>{row.assignedMemberUid}</small></dd>
+      <dt>{t("Assigned organization", "တာဝန်ပေးထားသော အဖွဲ့အစည်း")}</dt><dd>{organization}{row.assignedOrganizationId && row.assignedOrganizationId !== organization && <small>{row.assignedOrganizationId}</small>}</dd>
+      <dt>{t("Assigned responder", "တာဝန်ပေးထားသော ကယ်ဆယ်သူ")}</dt><dd>{member}{row.assignedMemberUid && row.assignedMemberUid !== member && <small>{row.assignedMemberUid}</small>}</dd>
       <dt>{t("Latest update", "နောက်ဆုံး အပ်ဒိတ်")}</dt><dd>{dateText(row.updatedAt, t)}</dd>
     </dl>
     <h4>{t("Response history", "ကယ်ဆယ်ရေး မှတ်တမ်း")}</h4>

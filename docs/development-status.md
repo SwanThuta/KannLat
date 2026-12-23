@@ -63,7 +63,7 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 | 4 | Durable SOS upload, retry, status tracking and duplicate prevention | Complete. Integration testing reported complete by the user. |
 | 5 | Android rescue mode, organization management and atomic acceptance | Implementation complete. Integrated device verification deferred to Phase 7 by the user. |
 | 6 | React platform admin portal and suspicious-report review | Implemented locally. Portal integration and device verification remain in Phase 7. |
-| 7 | Emulator, security, concurrency, offline and device tests | Pending |
+| 7 | Emulator, security, concurrency, offline and device tests | Local automated and Android/React emulator integration checks passed. Physical-device testing deferred by the user. |
 | 8 | Firebase and web deployment, Android release and production verification | Planned. See [deployment plan](deployment.md). |
 
 ## Phase 3 public interface
@@ -155,6 +155,15 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 - Firebase Auth and Firestore emulator scripts (`smoke.mjs`, `roles.mjs`, `workflows.mjs` and `sos-submission.mjs`) passed, including active and inactive platform admin access, immutable audit events, decision validation, and response transition timestamps. The final emulator command exited successfully using a temporary Firebase CLI configuration directory after earlier shutdown errors.
 - The portal uses Firestore listeners and client-side filtering for this MVP. Large production datasets need a separate pagination and aggregation design.
 - The user requested skipping the Android debug APK build for Phase 6. Android transition timestamp changes, integrated browser and Android workflows, and Burmese UI visual verification remain for Phase 7. No cloud rules have been deployed.
+
+## Phase 7 final testing
+
+See [final testing and release checklist](final-testing.md) for milestone results and outstanding release checks.
+
+- Phase 6 was committed and pushed to `origin/phase-6-admin-portal`; Phase 7 work proceeds on `phase-7-final-testing`.
+- The four Firebase emulator suites, React TypeScript/Vite build, Android debug unit tests and emulator-targeted APK assembly passed. The desktop bridge tests passed; the desktop parity test could not run because `joblib` is missing from the active Python environment.
+- A fictional Android report queued offline, survived a process restart, and reached the demo Firestore database exactly once after reconnection. An approved staff member accepted it, started responding, flagged it, and resolved it. The React portal displayed the assignment, transition timestamps and flag, and recorded a reasoned clear decision and audit event. Public history showed the report as resolved after returning from rescue mode.
+- English and Burmese portal labels rendered in the browser, and Android language switching worked in the emulator. Physical-device speech, GPS and permission testing remains pending by user direction.
 
 ## Known limitations
 

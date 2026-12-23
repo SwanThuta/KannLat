@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
-    <application android:label="@string/app_name" android:theme="@android:style/Theme.Material.Light.NoActionBar"
+    <application android:label="@string/app_name" android:icon="@drawable/kannlat_logo" android:roundIcon="@drawable/kannlat_logo" android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:allowBackup="false" android:supportsRtl="true">
         <activity android:name="com.kannlat.app.auth.RescueAccessActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true">

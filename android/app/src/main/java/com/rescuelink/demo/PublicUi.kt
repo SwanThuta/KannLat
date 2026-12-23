@@ -1,6 +1,7 @@
 package com.rescuelink.demo
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -434,9 +436,8 @@ internal fun KannLatHeader(onBack: (() -> Unit)?, modeLabel: String?) {
             if (onBack != null) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s(R.string.back), tint = Color.White) }
             } else {
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Red), contentAlignment = Alignment.Center) {
-                    Text("+", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                }
+                Image(painter = painterResource(R.drawable.kannlat_logo), contentDescription = null,
+                    modifier = Modifier.size(48.dp).clip(CircleShape))
             }
             Column {
                 Text(s(R.string.app_name), color = Color.White, style = MaterialTheme.typography.titleLarge,

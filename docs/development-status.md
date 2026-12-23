@@ -172,6 +172,7 @@ See [final testing and release checklist](final-testing.md) for milestone result
 - Real cloud Firebase SDK sign-ins and role checks passed. A fictional SOS completed a transactional acceptance, response, private flag, human review with audit and resolution. The public user received the resolved server state. Unauthorized role and flag reads were denied.
 - Built and verified the signed Android 1.0 APK and AAB, including the full offline model assets. Android release lint passed after updating the transitive Fragment version; five Android unit tests passed. Both archives have emulator mode disabled.
 - Saved the prior Firestore rules source and documented recovery in [deployment.md](deployment.md). Initial HTTPS connections failed despite the finalized live release. The user subsequently confirmed portal reachability. Hosted-browser sign-in, physical-phone installation and testing, broader distribution and retention decisions remain outstanding.
+- Added the supplied KannLat logo to the Android launcher and shared header and the portal header and favicon. The portal branding update was deployed. Signed Android 1.1 APK and AAB builds, release lint, unit tests and model asset checks passed using the original release key.
 
 ## Known limitations
 

@@ -75,7 +75,7 @@ function App() {
   }
 
   return <main>
-    <header><span>KANNLAT</span><div className="actions"><label className="language-label">
+    <header><span className="brand"><img src="/kannlat-logo.jpg" alt="" />KANNLAT</span><div className="actions"><label className="language-label">
       {t("Language", "ဘာသာစကား")}<select aria-label={t("Language", "ဘာသာစကား")} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
         <option value="en">English</option><option value="my">မြန်မာ</option>
       </select></label>

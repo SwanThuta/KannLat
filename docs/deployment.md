@@ -14,6 +14,8 @@ The university MVP was deployed to the existing `kannlat-dev` Firebase project o
 
 Portal: [kannlat-dev.web.app](https://kannlat-dev.web.app). Firebase Console: [kannlat-dev](https://console.firebase.google.com/project/kannlat-dev/overview).
 
+The supplied KannLat logo was added to the Android launcher and app header and to the portal header and favicon. Hosting version `cc8604ff549ee27d` containing the logo was finalized at 09:45 UTC. The original Hosting version `231255b9825120e8` is the preceding release.
+
 ## 8.1 Release preparation
 
 - The release targets `kannlat-dev`, with Firestore in `asia-southeast3`. Billing is disabled. Cloud project quotas and usage should be monitored in the Firebase console during demonstration.
@@ -60,8 +62,15 @@ The signing configuration reads `android/.release/signing.properties`, which poi
 
 | Artifact | Size | SHA-256 |
 | --- | --- | --- |
-| `android/app/build/outputs/apk/release/app-release.apk` | 428.52 MiB | `923315bb951ada05444d49515dfe36d95ae05119bf93a2cb1f821f7517948d85` |
-| `android/app/build/outputs/bundle/release/app-release.aab` | 380.50 MiB | `8ebb17fe889107985d00a0544dec22f623105f89686876beb474b0b2539e963b` |
+| `android/.release/artifacts/v1.0/app-release.apk` | 428.52 MiB | `923315bb951ada05444d49515dfe36d95ae05119bf93a2cb1f821f7517948d85` |
+| `android/.release/artifacts/v1.0/app-release.aab` | 380.50 MiB | `8ebb17fe889107985d00a0544dec22f623105f89686876beb474b0b2539e963b` |
+
+Version 1.1 (version code 2) adds the supplied KannLat logo. It uses the same release signing key as 1.0. Release lint, Android unit tests, signing checks, and both offline model asset checks passed.
+
+| Latest artifact | Size | SHA-256 |
+| --- | --- | --- |
+| `android/app/build/outputs/apk/release/app-release.apk` | 428.55 MiB | `acdcbc7d1683a2b76567b1cdf65f652290b2496b5ab5d92bba1a08b85d584507` |
+| `android/app/build/outputs/bundle/release/app-release.aab` | 380.53 MiB | `15e37c7253926e7fe200befc20cc6a94e13ce48a41cee46edfb758a199f66688` |
 
 The APK is ready for controlled sideload installation. The AAB is available for future store distribution. No physical phone was connected, and no store upload was performed.
 
@@ -73,6 +82,6 @@ The Firebase management API confirmed the live Hosting rewrite, active Firestore
 
 ### Rollback
 
-- **Hosting:** A trusted Firebase project operator can use Hosting release history to restore a known previous version. This release has no preceding finalized Hosting version. If the first deployment must be taken offline, disable the Hosting site through the Firebase console or `firebase hosting:disable --project kannlat-dev`. [Hosting release management](https://firebase.google.com/docs/hosting/manage-hosting-resources).
+- **Hosting:** A trusted Firebase project operator can use Hosting release history to restore the previous version `231255b9825120e8` if the logo release needs rollback. If the site must be taken offline, disable Hosting through the Firebase console or `firebase hosting:disable --project kannlat-dev`. [Hosting release management](https://firebase.google.com/docs/hosting/manage-hosting-resources).
 - **Firestore:** The pre-deployment ruleset `95f17373-cb19-419e-8d2a-dca9c3919700` and source are saved in `firebase/.release/previous-ruleset.json` and `previous-firestore.rules`. From `firebase/`, an authorized operator can redeploy the saved source with `firebase deploy --only firestore:rules --config .release/rollback.firebase.json --project kannlat-dev`. Recheck the rules and access after propagation. [Rules deployment guidance](https://firebase.google.com/docs/rules/manage-deploy).
 - **Android:** Retain the signed APK/AAB and the signing key securely. For an installed release, rebuild the last verified code with the same key and an increased version code, then distribute the corrective version through the approved channel. Verify the app and Firebase compatibility on a physical phone.

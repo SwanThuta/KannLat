@@ -16,6 +16,7 @@ internal data class RescueRequest(
     val people: Long?,
     val groups: Map<String, Long>,
     val location: String?,
+    val locationAddress: Map<String, String>,
     val gps: Map<String, Any>?,
     val status: String,
     val reviewStatus: String,
@@ -104,7 +105,11 @@ class RescueRequestRepository(staffApp: FirebaseApp) {
         (doc.get("peopleBreakdown") as? Map<*, *>).orEmpty().entries.mapNotNull { (key, value) ->
             if (key is String && value is Number) key to value.toLong() else null
         }.toMap(),
-        doc.getString("locationDescription"), doc.get("gps") as? Map<String, Any>,
+        doc.getString("locationDescription"),
+        (doc.get("locationAddress") as? Map<*, *>).orEmpty().entries.mapNotNull { (key, value) ->
+            if (key is String && value is String) key to value else null
+        }.toMap(),
+        doc.get("gps") as? Map<String, Any>,
         doc.getString("status").orEmpty(), doc.getString("reviewStatus") ?: "UNFLAGGED",
         doc.getTimestamp("createdAt")?.toDate()?.time ?: 0L,
         doc.getString("assignedMemberUid")

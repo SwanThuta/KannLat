@@ -132,6 +132,14 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 - Kotlin compilation, localization checks, Android unit tests and standard debug APK assembly passed. Integrated staff workflow testing and visual device verification have been moved to Phase 7 by the user.
 - Phase 5 implementation is complete for the local scope. Firebase cloud deployment remains scheduled for Phase 8.
 
+## Location address capture
+
+- Merged `feature/location-reverse-geocoding` into `phase-5-rescue-mode`.
+- Added best-effort Android reverse geocoding after GPS capture. Results are suggestions; region, township, ward and street stay editable, and unavailable values remain blank for manual entry.
+- Requests Burmese and English locale results when the Android Geocoder supports them. Manual corrections are preserved if a lookup finishes late. GPS remains separate with accuracy and capture time. The reviewed address persists in drafts, queued SOS records and Firestore, and appears prominently on rescue request cards.
+- Firestore rules validate the optional address map while accepting older requests without it. Cloud rules have not been deployed.
+- The feature branch passed Android unit tests and Firebase Auth and Firestore emulator suites (`smoke.mjs`, `roles.mjs`, `workflows.mjs`, and `sos-submission.mjs`). After merging, Android unit tests, debug APK assembly and the `sos-submission.mjs` emulator suite passed. Physical Myanmar geocoder coverage and locale quality remain unverified.
+
 ## Known limitations
 
 - The final citizen and rescue UI and integrated staff workflow need device verification. Cloud deployment remains unverified.

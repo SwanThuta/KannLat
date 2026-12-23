@@ -294,6 +294,22 @@ internal fun PublicApp(
                                 label = { Text(s(R.string.location)) }, minLines = 2)
                             val fix = draft.fix
                             if (fix != null) {
+                                Text(s(R.string.address_title), style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold)
+                                OutlinedTextField(draft.address.region,
+                                    { onDraft(draft.copy(address = draft.address.copy(region = it))) },
+                                    Modifier.fillMaxWidth(), label = { Text(s(R.string.address_region)) }, singleLine = true)
+                                OutlinedTextField(draft.address.township,
+                                    { onDraft(draft.copy(address = draft.address.copy(township = it))) },
+                                    Modifier.fillMaxWidth(), label = { Text(s(R.string.address_township)) }, singleLine = true)
+                                OutlinedTextField(draft.address.ward,
+                                    { onDraft(draft.copy(address = draft.address.copy(ward = it))) },
+                                    Modifier.fillMaxWidth(), label = { Text(s(R.string.address_ward)) }, singleLine = true)
+                                OutlinedTextField(draft.address.street,
+                                    { onDraft(draft.copy(address = draft.address.copy(street = it))) },
+                                    Modifier.fillMaxWidth(), label = { Text(s(R.string.address_street)) }, singleLine = true)
+                                Text(s(R.string.address_hint), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(stringResource(R.string.gps_value, fix.latitude, fix.longitude, fix.accuracy.toDouble()))
                                 val format = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") } }
                                 Text(stringResource(R.string.gps_time, format.format(Date(fix.capturedAt))),

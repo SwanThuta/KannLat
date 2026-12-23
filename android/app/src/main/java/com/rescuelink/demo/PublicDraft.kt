@@ -9,6 +9,26 @@ internal data class LocationFix(
     val capturedAt: Long
 )
 
+/** Reverse-geocoded values are suggestions; every field remains user-editable. */
+internal data class ReadableAddress(
+    val region: String = "",
+    val township: String = "",
+    val ward: String = "",
+    val street: String = ""
+) {
+    fun fields(): Map<String, String> = mapOf(
+        "region" to region.trim(), "township" to township.trim(),
+        "ward" to ward.trim(), "street" to street.trim()
+    ).filterValues { it.isNotBlank() }
+
+    companion object {
+        fun fromJson(json: JSONObject?): ReadableAddress = ReadableAddress(
+            json?.optString("region").orEmpty(), json?.optString("township").orEmpty(),
+            json?.optString("ward").orEmpty(), json?.optString("street").orEmpty()
+        )
+    }
+}
+
 internal data class PeopleBreakdown(
     val children: String = "", val adults: String = "", val elderly: String = "",
     val men: String = "", val women: String = ""
@@ -35,7 +55,8 @@ internal data class PublicDraft(
     val emergencyType: String = "",
     val people: String = "",
     val fix: LocationFix? = null,
-    val breakdown: PeopleBreakdown = PeopleBreakdown()
+    val breakdown: PeopleBreakdown = PeopleBreakdown(),
+    val address: ReadableAddress = ReadableAddress()
 ) {
     fun toJson(): String = JSONObject().apply {
         put("description", description)
@@ -44,6 +65,7 @@ internal data class PublicDraft(
         put("emergencyType", emergencyType)
         put("people", people)
         put("breakdown", breakdown.toJson())
+        put("address", JSONObject().apply { address.fields().forEach { (k, v) -> put(k, v) } })
         fix?.let {
             put("fix", JSONObject().put("latitude", it.latitude).put("longitude", it.longitude)
                 .put("accuracy", it.accuracy.toDouble()).put("capturedAt", it.capturedAt))
@@ -59,7 +81,8 @@ internal data class PublicDraft(
             }
             PublicDraft(json.optString("description"), json.optString("originalTranscript"),
                 json.optString("location"), json.optString("emergencyType"), json.optString("people"), fix,
-                PeopleBreakdown.fromJson(json.optJSONObject("breakdown")))
+                PeopleBreakdown.fromJson(json.optJSONObject("breakdown")),
+                ReadableAddress.fromJson(json.optJSONObject("address")))
         } catch (_: Exception) {
             PublicDraft()
         }

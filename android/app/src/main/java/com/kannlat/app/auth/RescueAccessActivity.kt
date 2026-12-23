@@ -624,6 +624,11 @@ private fun RescueRequestCard(request: RescueRequest, canAccept: Boolean, canAdv
             Text(request.description, maxLines = if (expanded) Int.MAX_VALUE else 3,
                 overflow = if (expanded) TextOverflow.Clip else TextOverflow.Ellipsis)
             Text(stringResource(R.string.rescue_people, request.people?.toString() ?: stringResource(R.string.unknown)))
+            val address = listOf("region", "township", "ward", "street")
+                .mapNotNull { request.locationAddress[it]?.takeIf(String::isNotBlank) }
+                .joinToString(", ")
+            if (address.isNotBlank()) Text(stringResource(R.string.rescue_address, address),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             request.location?.let { Text(stringResource(R.string.rescue_location, it), maxLines = if (expanded) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis) }
             if (expanded) {

@@ -5,6 +5,11 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PeopleCountSuggestionTest {
+    @Test fun addressPayloadOmitsUnknownFields() {
+        assertEquals(mapOf("township" to "Kamayut"), ReadableAddress(township = " Kamayut ").fields())
+        assertEquals(emptyMap<String, String>(), ReadableAddress().fields())
+    }
+
     @Test fun suggestsClearReportedAndAgeGroups() {
         assertEquals(5, PeopleCountEvidence(minimum = 5, source = "reported_group").suggestedCount())
         assertEquals(5, PeopleCountEvidence(minimum = 5, source = "age_group_estimate",

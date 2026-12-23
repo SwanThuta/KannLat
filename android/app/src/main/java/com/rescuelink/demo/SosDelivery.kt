@@ -110,6 +110,7 @@ private fun PublicDraft.toPayload(uid: String): Map<String, Any?> = mapOf(
     "emergencyType" to emergencyType.takeIf { it.isNotBlank() },
     "peopleAffected" to people.toLongOrNull(),
     "locationDescription" to location.trim().takeIf { it.isNotBlank() },
+    "locationAddress" to address.fields().takeIf { it.isNotEmpty() },
     "gps" to fix?.let { mapOf(
         "latitude" to it.latitude, "longitude" to it.longitude,
         "accuracyMeters" to it.accuracy.toDouble(), "capturedAt" to Timestamp(Date(it.capturedAt))
@@ -129,7 +130,8 @@ private fun DocumentSnapshot.toDraft(): PublicDraft {
     return PublicDraft(getString("description").orEmpty(), getString("originalTranscript").orEmpty(),
         getString("locationDescription").orEmpty(), getString("emergencyType").orEmpty(),
         getLong("peopleAffected")?.toString().orEmpty(), fix,
-        PeopleBreakdown.fromJson((get("peopleBreakdown") as? Map<*, *>)?.let { JSONObject(it) }))
+        PeopleBreakdown.fromJson((get("peopleBreakdown") as? Map<*, *>)?.let { JSONObject(it) }),
+        ReadableAddress.fromJson((get("locationAddress") as? Map<*, *>)?.let { JSONObject(it) }))
 }
 
 class SosUploadWorker(context: Context, params: WorkerParameters) : Worker(context, params) {

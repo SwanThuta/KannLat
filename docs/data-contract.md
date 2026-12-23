@@ -9,11 +9,11 @@ The role fields below are now defined in [the authentication guide](auth-roles.m
 | `organizations/{id}` | `name`, `verificationStatus`, `isActive`, `createdAt`, `updatedAt` |
 | `rescueMembers/{uid}` | `name`, `organizationId`, `role`, `verificationStatus`, `isActive` |
 | `admins/{uid}` | `role` set to `PLATFORM_ADMIN`, `isActive` |
-| `sosRequests/{id}` | `userId`, `transcript`, `description`, `emergencyType`, `mentionedLocation`, `peopleAffected`, `additionalInformation`, `gps`, `status`, `assignedOrganizationId`, `assignedMemberId`, `reviewStatus`, `createdAt`, `updatedAt` |
+| `sosRequests/{id}` | `userId`, `transcript`, `description`, `emergencyType`, `mentionedLocation`, `locationAddress`, `peopleAffected`, `additionalInformation`, `gps`, `status`, `assignedOrganizationId`, `assignedMemberId`, `reviewStatus`, `createdAt`, `updatedAt` |
 | `sosRequests/{id}/flags/{id}` | `flaggedBy`, `reason`, `createdAt` |
 | `auditEvents/{id}` | `actorUid`, `action`, `targetId`, `reason`, `createdAt` |
 
-The optional `gps` map contains latitude, longitude, accuracy in meters and capture timestamp. The mentioned location is text from the report and can differ from GPS. Unknown values are null. Use server timestamps for server events and validate client-supplied capture times and coordinate ranges.
+The optional `gps` map contains latitude, longitude, accuracy in meters and capture timestamp. The optional `locationAddress` map contains user-reviewed `region`, `township`, `ward` and `street` strings. Reverse-geocoded values are suggestions and may be absent or wrong; never infer missing administrative areas. Keep the mentioned location text separate because it may differ from both GPS and the reviewed address. Unknown values are null. Use server timestamps for server events and validate client-supplied capture times and coordinate ranges.
 
 ## Access expectations
 

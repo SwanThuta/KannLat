@@ -71,6 +71,12 @@
     <string name="gps_disabled">တည်နေရာ ဝန်ဆောင်မှု မရရှိပါ။ ဖုန်း၏ တည်နေရာ ဆက်တင်များကို စစ်ဆေးပါ။</string>
     <string name="gps_value">တည်နေရာ: %1$.5f, %2$.5f · ±%3$.0f m</string>
     <string name="gps_time">ဖမ်းယူချိန် UTC: %1$s</string>
+    <string name="address_title">အကြံပြုထားသော လိပ်စာ (စစ်ဆေးပြီး ပြင်ဆင်ပါ)</string>
+    <string name="address_region">တိုင်းဒေသကြီး / ပြည်နယ်</string>
+    <string name="address_township">မြို့နယ်</string>
+    <string name="address_ward">ရပ်ကွက်</string>
+    <string name="address_street">လမ်း (ရရှိပါက)</string>
+    <string name="address_hint">အင်တာနက်မရှိပါက အကြံပြုလိပ်စာ မရနိုင်ပါ။ သိရှိသည့်အချက်များကိုသာ ဖြည့်ပြီး မသိသည့်ကွက်လပ်များကို ချန်ထားနိုင်ပါသည်။</string>
     <string name="mic_denied">အသံဖမ်းရန် မိုက်ခရိုဖုန်းခွင့်ပြုချက် လိုအပ်ပါသည်။ စာဖြင့်လည်း ရေးနိုင်ပါသည်။</string>
     <string name="record_failed">အသံဖမ်းခြင်း သို့မဟုတ် စာသားပြောင်းခြင်း မအောင်မြင်ပါ။ စာဖြင့် ဆက်ရေးနိုင်ပါသည်။</string>
     <string name="extract_failed">အချက်အလက် အလိုအလျောက် မခွဲခြားနိုင်ပါ။ ကိုယ်တိုင် စစ်ဆေးနိုင်ပါသည်။</string>
@@ -112,6 +118,7 @@
     <string name="rescue_active">ဆောင်ရွက်ဆဲ</string>
     <string name="rescue_people">လူဦးရေ · %1$s</string>
     <string name="rescue_location">တည်နေရာ · %1$s</string>
+    <string name="rescue_address">စစ်ဆေးအတည်ပြုထားသော လိပ်စာ · %1$s</string>
     <string name="rescue_accept">တောင်းခံမှု လက်ခံရန်</string>
     <string name="rescue_accept_confirm">ဤတောင်းခံမှုကို လက်ခံမည်လား။</string>
     <string name="rescue_start">ကယ်ဆယ်ရေး စတင်ရန်</string>

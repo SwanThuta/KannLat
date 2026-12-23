@@ -32,7 +32,7 @@ An eligible responder who can read a pending, accepted, responding or resolved S
 
 The first flag atomically changes `reviewStatus` from `UNFLAGGED` to `UNDER_REVIEW`. Other eligible responders may add their own flags while review is open. Response status, assignment and original report content are preserved. Platform admins may inspect reasons for human review in Phase 6. The originator can read their own flag while eligible to access the SOS.
 
-Review decisions and reopening reviewed requests are deferred to Phase 6.
+Phase 6 adds one human review decision per flagged request. A platform admin may clear the report or confirm it as fake with a reason. The decision requires an atomic, immutable audit event at `auditEvents/sos_review_{id}` with the actor UID, action (`SOS_CLEARED` or `SOS_CONFIRMED_FAKE`), target SOS ID, reason, server timestamp and `organizationId: null`. This keeps private decision reasons out of the organization audit view. Both outcomes are terminal in the MVP. The original flag records remain immutable, and response status and assignment are preserved.
 
 ## Testing
 

@@ -1,6 +1,6 @@
 # Proposed Firestore contract
 
-The role fields below are now defined in [the authentication guide](auth-roles.md). SOS and audit fields remain proposed. The Phase 2 rules are local and have not been deployed to the cloud.
+The role fields below are defined in [the authentication guide](auth-roles.md). The implemented SOS format and review audit contract are documented in [SOS submission](sos-submission.md) and [rescue mode](rescue-mode.md). The current rules are local and have not been deployed to the cloud.
 
 ## Collections
 
@@ -10,8 +10,8 @@ The role fields below are now defined in [the authentication guide](auth-roles.m
 | `rescueMembers/{uid}` | `name`, `organizationId`, `role`, `verificationStatus`, `isActive` |
 | `admins/{uid}` | `role` set to `PLATFORM_ADMIN`, `isActive` |
 | `sosRequests/{id}` | `userId`, `transcript`, `description`, `emergencyType`, `mentionedLocation`, `locationAddress`, `peopleAffected`, `additionalInformation`, `gps`, `status`, `assignedOrganizationId`, `assignedMemberId`, `reviewStatus`, `createdAt`, `updatedAt` |
-| `sosRequests/{id}/flags/{id}` | `flaggedBy`, `reason`, `createdAt` |
-| `auditEvents/{id}` | `actorUid`, `action`, `targetId`, `reason`, `createdAt` |
+| `sosRequests/{id}/flags/{id}` | `flaggedBy`, `organizationId`, `reason`, `createdAt` |
+| `auditEvents/{id}` | `actorUid`, `action`, `targetId`, `organizationId`, `createdAt`, plus `reason` for SOS review decisions |
 
 The optional `gps` map contains latitude, longitude, accuracy in meters and capture timestamp. The optional `locationAddress` map contains user-reviewed `region`, `township`, `ward` and `street` strings. Reverse-geocoded values are suggestions and may be absent or wrong; never infer missing administrative areas. Keep the mentioned location text separate because it may differ from both GPS and the reviewed address. Unknown values are null. Use server timestamps for server events and validate client-supplied capture times and coordinate ranges.
 
@@ -22,7 +22,7 @@ The optional `gps` map contains latitude, longitude, accuracy in meters and capt
 - Only the assigned member may advance a response, subject to the agreed transition rules. Acceptance must check pending status and set both assignment IDs in one transaction.
 - Organization admins manage approved membership operations within their own organization. Prevent self-approval, role escalation and cross-organization changes.
 - Platform admins manage organization verification and account access. Use a trusted process to provision platform admins and first organization admins.
-- Responders can submit a reasoned flag. Authorized platform admins review flags and record outcomes. Keep audit records append-only with validated actors and timestamps.
+- Responders can submit a reasoned flag. Authorized platform admins review flags and record one terminal outcome with a reason. The decision and immutable audit event are written atomically. Review audit events use `organizationId: null` for platform-only access.
 
 ## Rules and testing
 
@@ -32,4 +32,4 @@ Test both permitted and denied operations with the Firebase Emulator Suite. Incl
 
 ## Decisions to finish
 
-Define the exact cancellation and reassignment procedure after acceptance, member registration workflow, retention policy and trusted administrator bootstrap process. Review how to represent extraction uncertainty and review outcomes in the final schema.
+Define the exact cancellation and reassignment procedure after acceptance, retention policy and trusted administrator bootstrap process. Review how to represent extraction uncertainty in the final schema.

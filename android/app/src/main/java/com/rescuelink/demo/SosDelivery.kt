@@ -97,7 +97,8 @@ internal class SosRemote(context: Context) {
         Tasks.await(db.runTransaction { transaction ->
             val doc = transaction.get(ref)
             check(doc.getString("ownerUid") == uid && doc.getString("status") == "PENDING")
-            transaction.update(ref, mapOf("status" to "CANCELLED", "updatedAt" to FieldValue.serverTimestamp()))
+            transaction.update(ref, mapOf("status" to "CANCELLED", "cancelledAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()))
             true
         }, 90, TimeUnit.SECONDS)
     }

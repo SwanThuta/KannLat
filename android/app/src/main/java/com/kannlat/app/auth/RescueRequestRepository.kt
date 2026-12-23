@@ -60,6 +60,7 @@ class RescueRequestRepository(staffApp: FirebaseApp) {
                 "status" to "ACCEPTED",
                 "assignedOrganizationId" to member.organizationId,
                 "assignedMemberUid" to member.uid,
+                "acceptedAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             ))
             true
@@ -73,7 +74,9 @@ class RescueRequestRepository(staffApp: FirebaseApp) {
                 current.getString("assignedOrganizationId") != member.organizationId ||
                 current.getString("status") != request.status) return@runTransaction false
             val next = nextResponseStatus(request.status) ?: return@runTransaction false
-            transaction.update(ref, mapOf("status" to next, "updatedAt" to FieldValue.serverTimestamp()))
+            val transitionField = if (next == "RESPONDING") "respondingAt" else "resolvedAt"
+            transaction.update(ref, mapOf("status" to next, transitionField to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()))
             true
         }
 

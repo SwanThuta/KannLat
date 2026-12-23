@@ -62,7 +62,7 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 | 3 | Compose public SOS UI, recording service abstraction and review | Implemented and tested for local draft review. Burmese phone transcription passed in a user-reported test. |
 | 4 | Durable SOS upload, retry, status tracking and duplicate prevention | Complete. Integration testing reported complete by the user. |
 | 5 | Android rescue mode, organization management and atomic acceptance | Implementation complete. Integrated device verification deferred to Phase 7 by the user. |
-| 6 | React platform admin portal and suspicious-report review | Pending |
+| 6 | React platform admin portal and suspicious-report review | Implemented locally. Portal integration and device verification remain in Phase 7. |
 | 7 | Emulator, security, concurrency, offline and device tests | Pending |
 | 8 | Firebase and web deployment, Android release and production verification | Planned. See [deployment plan](deployment.md). |
 
@@ -139,6 +139,22 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 - Requests Burmese and English locale results when the Android Geocoder supports them. Manual corrections are preserved if a lookup finishes late. GPS remains separate with accuracy and capture time. The reviewed address persists in drafts, queued SOS records and Firestore, and appears prominently on rescue request cards.
 - Firestore rules validate the optional address map while accepting older requests without it. Cloud rules have not been deployed.
 - The feature branch passed Android unit tests and Firebase Auth and Firestore emulator suites (`smoke.mjs`, `roles.mjs`, `workflows.mjs`, and `sos-submission.mjs`). After merging, Android unit tests, debug APK assembly and the `sos-submission.mjs` emulator suite passed. Physical Myanmar geocoder coverage and locale quality remain unverified.
+
+## Phase 6 React platform admin portal
+
+| Milestone | Local implementation |
+| --- | --- |
+| 6.1 | Live SOS counts, status and emergency-type filters, review filter and report search. |
+| 6.2 | SOS details, original report, people breakdown, reviewed address, GPS, assignment and response timeline. Android transitions record optional server timestamps for future reports; missing historical times are shown as unavailable. |
+| 6.3 | Suspicious SOS queue and private flag reasons, reporter, organization and timestamps. |
+| 6.4 | Human clear or confirmed-fake decisions with a reason. A transaction and Firestore rules enforce one terminal decision, atomically with its audit event. Response status and assignments are preserved. |
+| 6.5 | Read-only audit trail with action and text filters, actor, target, organization, reason and timestamp. |
+| 6.6 | Server-confirmed platform-admin access, live revocation handling, permission-aware data loading, responsive layout and English/Burmese portal labels. |
+
+- React TypeScript and production bundle builds passed. Vite reports a bundle-size warning for the Firebase SDK bundle.
+- Firebase Auth and Firestore emulator scripts (`smoke.mjs`, `roles.mjs`, `workflows.mjs` and `sos-submission.mjs`) passed, including active and inactive platform admin access, immutable audit events, decision validation, and response transition timestamps. The final emulator command exited successfully using a temporary Firebase CLI configuration directory after earlier shutdown errors.
+- The portal uses Firestore listeners and client-side filtering for this MVP. Large production datasets need a separate pagination and aggregation design.
+- The user requested skipping the Android debug APK build for Phase 6. Android transition timestamp changes, integrated browser and Android workflows, and Burmese UI visual verification remain for Phase 7. No cloud rules have been deployed.
 
 ## Known limitations
 

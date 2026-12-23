@@ -110,8 +110,14 @@ service cloud.firestore {
       let d = request.resource.data;
       return publicUser() && resource.data.ownerUid == request.auth.uid &&
         resource.data.status == 'PENDING' && d.status == 'CANCELLED' &&
-        d.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        d.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'cancelledAt']) &&
+        transitionTime('cancelledAt') &&
         d.updatedAt == request.time;
+    }
+    // Older clients may omit a transition timestamp. If supplied it must be new and server-generated.
+    function transitionTime(field) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([field]) ||
+        (!(field in resource.data) && request.resource.data[field] == request.time);
     }
     function acceptSos() {
       let d = request.resource.data;
@@ -123,7 +129,8 @@ service cloud.firestore {
         d.assignedOrganizationId == ownOrg() &&
         d.assignedMemberUid == request.auth.uid &&
         d.diff(resource.data).affectedKeys().hasOnly([
-          'status', 'assignedOrganizationId', 'assignedMemberUid', 'updatedAt']) &&
+          'status', 'assignedOrganizationId', 'assignedMemberUid', 'updatedAt', 'acceptedAt']) &&
+        transitionTime('acceptedAt') &&
         d.updatedAt == request.time;
     }
     function advanceSos() {
@@ -133,7 +140,9 @@ service cloud.firestore {
         resource.data.assignedMemberUid == request.auth.uid &&
         ((resource.data.status == 'ACCEPTED' && d.status == 'RESPONDING') ||
           (resource.data.status == 'RESPONDING' && d.status == 'RESOLVED')) &&
-        d.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        d.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt',
+          d.status == 'RESPONDING' ? 'respondingAt' : 'resolvedAt']) &&
+        transitionTime(d.status == 'RESPONDING' ? 'respondingAt' : 'resolvedAt') &&
         d.updatedAt == request.time;
     }
     function responderCanReadData(data) {
@@ -229,6 +238,27 @@ service cloud.firestore {
           ((d.action == 'ACCOUNT_RESTORED' && getAfter(member(d.targetId)).data.isActive == true) ||
            (d.action == 'ACCOUNT_SUSPENDED' && getAfter(member(d.targetId)).data.isActive == false))));
     }
+    function reviewAction(status) {
+      return status == 'CLEARED' ? 'SOS_CLEARED' : 'SOS_CONFIRMED_FAKE';
+    }
+    function decideSosReview(id) {
+      let d = request.resource.data;
+      return platformAdmin() && resource.data.reviewStatus == 'UNDER_REVIEW' &&
+        d.reviewStatus in ['CLEARED', 'CONFIRMED_FAKE'] &&
+        d.diff(resource.data).affectedKeys().hasOnly(['reviewStatus', 'updatedAt']) &&
+        d.updatedAt == request.time &&
+        hasAudit('sos_review_' + id, reviewAction(d.reviewStatus), id, null);
+    }
+    function sosReviewEvent(id, d) {
+      return platformAdmin() && d.keys().hasAll(['actorUid', 'action', 'targetId', 'organizationId', 'reason', 'createdAt']) &&
+        d.keys().hasOnly(['actorUid', 'action', 'targetId', 'organizationId', 'reason', 'createdAt']) &&
+        id == 'sos_review_' + d.targetId && d.organizationId == null &&
+        d.actorUid == request.auth.uid && d.createdAt == request.time &&
+        d.reason is string && d.reason.size() >= 3 && d.reason.size() <= 500 && d.reason.matches('(?s).*\\S.*') &&
+        get(sos(d.targetId)).data.reviewStatus == 'UNDER_REVIEW' &&
+        getAfter(sos(d.targetId)).data.reviewStatus in ['CLEARED', 'CONFIRMED_FAKE'] &&
+        d.action == reviewAction(getAfter(sos(d.targetId)).data.reviewStatus);
+    }
     function reviewApplication(uid) {
       let d = request.resource.data;
       return platformAdmin() && resource.data.status == 'PENDING' &&
@@ -278,7 +308,7 @@ service cloud.firestore {
       allow list: if (publicUser() && resource.data.ownerUid == request.auth.uid) ||
         platformAdmin() || responderCanReadSos();
       allow create: if createSos(id);
-      allow update: if cancelSos() || acceptSos() || advanceSos() || openSosReview(id);
+      allow update: if cancelSos() || acceptSos() || advanceSos() || openSosReview(id) || decideSosReview(id);
       match /flags/{uid} {
         allow get: if platformAdmin() ||
           (request.auth != null && request.auth.uid == uid && responderCanReadData(get(sos(id)).data));
@@ -321,6 +351,7 @@ service cloud.firestore {
       allow create: if request.resource.data.keys().hasOnly(['actorUid', 'action', 'targetId', 'organizationId', 'createdAt']) &&
         request.resource.data.actorUid == request.auth.uid && request.resource.data.createdAt == request.time &&
         managementEvent(id, request.resource.data);
+      allow create: if sosReviewEvent(id, request.resource.data);
     }
   }
 }

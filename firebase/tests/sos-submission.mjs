@@ -125,27 +125,33 @@ await expect(await query(owner.token, "ownerUid", owner.uid), 200, "owner histor
 await expect(await query(owner.token), 403, "unrestricted public query");
 await expect(await query(responder.token, "status", "PENDING"), 200, "responder pending queue");
 await expect(await query(pending.token, "status", "PENDING"), 403, "pending member queue");
-const cancel = write(`sosRequests/${id}`, { status: "CANCELLED" }, ["updatedAt"], true);
+const cancel = write(`sosRequests/${id}`, { status: "CANCELLED" }, ["updatedAt", "cancelledAt"], true);
 await expect(await commit(stranger.token, [cancel]), 403, "other citizen cannot cancel");
 await expect(await commit(responder.token, [cancel]), 403, "responder cannot cancel in this milestone");
 const tamper = write(`sosRequests/${id}`, { status: "CANCELLED", description: "Changed" }, ["updatedAt"], true);
 await expect(await commit(owner.token, [tamper]), 403, "cancel cannot alter report");
 await expect(await commit(owner.token, [cancel]), 200, "owner cancels pending request");
 await expect(await commit(owner.token, [cancel]), 403, "cancel cannot repeat");
-await expect(await read(owner.token, id), 200, "owner reads cancelled request");
+const cancelled = await read(owner.token, id);
+await expect(cancelled, 200, "owner reads cancelled request");
+const cancelledFields = (await cancelled.json()).fields;
+assert.equal(cancelledFields.cancelledAt.timestampValue, cancelledFields.updatedAt.timestampValue);
 await expect(await read(responder.token, id), 403, "cancelled request leaves queue");
 
 const raceId = `${owner.uid}_${randomUUID()}`;
 await expect(await commit(owner.token, [create(raceId, withGroups)]), 200, "create assignment candidate");
 const accept = (docId, member, org, extra = {}) => write(`sosRequests/${docId}`, {
   status: "ACCEPTED", assignedOrganizationId: org, assignedMemberUid: member.uid, ...extra,
-}, ["updatedAt"], true);
+}, ["updatedAt", "acceptedAt"], true);
 await expect(await commit(pending.token, [accept(raceId, pending, orgA)]), 403, "pending cannot accept");
 await expect(await commit(suspended.token, [accept(raceId, suspended, orgSuspended)]), 403, "suspended organization cannot accept");
 await expect(await commit(owner.token, [accept(raceId, owner, orgA)]), 403, "public user cannot accept");
 await expect(await commit(responder.token, [accept(raceId, responder, orgB)]), 403, "cannot assign another organization");
 await expect(await commit(responder.token, [accept(raceId, otherResponder, orgA)]), 403, "cannot assign another member");
 await expect(await commit(responder.token, [accept(raceId, responder, orgA, { description: "Tampered" })]), 403, "acceptance preserves report");
+await expect(await commit(responder.token, [write(`sosRequests/${raceId}`, {
+  status: "ACCEPTED", assignedOrganizationId: orgA, assignedMemberUid: responder.uid, acceptedAt: new Date(0),
+}, ["updatedAt"], true)]), 403, "acceptance time must come from server");
 await expect(await commit(responder.token, [accept(id, responder, orgA)]), 403, "cancelled request cannot be accepted");
 const racers = [[responder, orgA], [otherResponder, orgB]];
 const results = await Promise.all(racers.map(([member, org]) =>
@@ -164,8 +170,10 @@ const assignedFields = (await assignedResponse.json()).fields;
 assert.equal(assignedFields.status.stringValue, "ACCEPTED");
 assert.equal(assignedFields.assignedMemberUid.stringValue, winningMember.uid);
 assert.equal(assignedFields.assignedOrganizationId.stringValue, winningOrg);
+assert.equal(assignedFields.acceptedAt.timestampValue, assignedFields.updatedAt.timestampValue);
 await expect(await commit(owner.token, [write(`sosRequests/${raceId}`, { status: "CANCELLED" }, ["updatedAt"], true)]), 403, "owner cannot cancel accepted request");
-const advance = (status, extra = {}) => write(`sosRequests/${raceId}`, { status, ...extra }, ["updatedAt"], true);
+const advance = (status, extra = {}) => write(`sosRequests/${raceId}`, { status, ...extra },
+  ["updatedAt", ...(status === "RESPONDING" ? ["respondingAt"] : status === "RESOLVED" ? ["resolvedAt"] : [])], true);
 const colleague = await account(true);
 await seed(`rescueMembers/${colleague.uid}`, { organizationId: winningOrg, role: "ORGANIZATION_ADMIN",
   verificationStatus: "APPROVED", isActive: true });
@@ -186,7 +194,11 @@ await expect(await commit(winningMember.token, [advance("RESOLVED")]), 200, "ass
 await expect(await commit(winningMember.token, [advance("RESPONDING")]), 403, "resolved status is terminal");
 const finalReport = await read(owner.token, raceId);
 await expect(finalReport, 200, "citizen reads resolved status");
-assert.equal((await finalReport.json()).fields.status.stringValue, "RESOLVED");
+const finalFields = (await finalReport.json()).fields;
+assert.equal(finalFields.status.stringValue, "RESOLVED");
+assert.equal(finalFields.acceptedAt.timestampValue, assignedFields.acceptedAt.timestampValue);
+assert.ok(finalFields.respondingAt.timestampValue);
+assert.equal(finalFields.resolvedAt.timestampValue, finalFields.updatedAt.timestampValue);
 const flaggedId = `${owner.uid}_${randomUUID()}`;
 await expect(await commit(owner.token, [create(flaggedId, data)]), 200, "create report for review");
 const flagWrite = (docId, member, organizationId, reason, extra = {}) =>
@@ -227,4 +239,44 @@ await expect(await commit(winningMember.token, [write(`sosRequests/${flaggedId}`
 await expect(await commit(winningMember.token, [accept(flaggedId, winningMember, winningOrg)]), 200, "under-review report may be accepted");
 await expect(await commit(winningMember.token, [write(`sosRequests/${flaggedId}`, { status: "RESPONDING" }, ["updatedAt"], true)]), 200, "under-review report may advance");
 await expect(await commit(losingMember.token, [flagWrite(raceId, losingMember, racers[1 - winner][1], "Reason"), openReview(raceId)]), 403, "other organization cannot flag assigned report");
-console.log("SOS submission, authorization, cancellation, concurrent acceptance, response transitions and flagging passed.");
+
+const reviewDecision = (id, status, extra = {}) => write(`sosRequests/${id}`, { reviewStatus: status, ...extra }, ["updatedAt"], true);
+const reviewAudit = (id, status, extra = {}) => write(`auditEvents/sos_review_${id}`, {
+  actorUid: admin.uid, action: status === "CLEARED" ? "SOS_CLEARED" : "SOS_CONFIRMED_FAKE",
+  targetId: id, organizationId: null, reason: "Human review of the incident and flag reports", ...extra,
+}, ["createdAt"]);
+const inactiveAdmin = await account(true);
+await seed(`admins/${inactiveAdmin.uid}`, { role: "PLATFORM_ADMIN", isActive: false });
+await expect(await query(admin.token), 200, "platform admin monitors all SOS");
+await expect(await query(admin.token, "reviewStatus", "UNDER_REVIEW"), 200, "platform admin review queue");
+await expect(await query(inactiveAdmin.token), 403, "inactive admin cannot monitor");
+await expect(await commit(admin.token, [reviewDecision(flaggedId, "CLEARED")]), 403, "decision requires atomic audit");
+await expect(await commit(admin.token, [reviewAudit(flaggedId, "CLEARED")]), 403, "audit requires matching decision");
+await expect(await commit(admin.token, [reviewDecision(flaggedId, "CLEARED"), reviewAudit(flaggedId, "CONFIRMED_FAKE")]), 403, "audit action must match outcome");
+await expect(await commit(admin.token, [reviewDecision(flaggedId, "CLEARED"), reviewAudit(flaggedId, "CLEARED", { reason: "   " })]), 403, "decision requires meaningful reason");
+await expect(await commit(admin.token, [reviewDecision(flaggedId, "CLEARED"), reviewAudit(flaggedId, "CLEARED", { reason: "x".repeat(501) })]), 403, "decision reason length is bounded");
+await expect(await commit(admin.token, [reviewDecision(flaggedId, "CLEARED"), reviewAudit(flaggedId, "CLEARED", { organizationId: winningOrg })]), 403, "review audit must remain platform-only");
+await expect(await commit(admin.token, [reviewDecision(flaggedId, "CLEARED"), reviewAudit(flaggedId, "CLEARED", { actorUid: winningMember.uid })]), 403, "audit actor cannot be spoofed");
+await expect(await commit(admin.token, [reviewDecision(flaggedId, "CLEARED", { status: "CANCELLED" }), reviewAudit(flaggedId, "CLEARED")]), 403, "decision cannot change response");
+await expect(await commit(winningMember.token, [reviewDecision(flaggedId, "CLEARED"), reviewAudit(flaggedId, "CLEARED", { actorUid: winningMember.uid })]), 403, "responder cannot decide");
+await expect(await commit(inactiveAdmin.token, [reviewDecision(flaggedId, "CLEARED"), reviewAudit(flaggedId, "CLEARED", { actorUid: inactiveAdmin.uid })]), 403, "inactive admin cannot decide");
+await expect(await commit(admin.token, [reviewDecision(raceId, "CLEARED"), reviewAudit(raceId, "CLEARED")]), 403, "unflagged report cannot be decided");
+await expect(await commit(admin.token, [reviewDecision(flaggedId, "CLEARED"), reviewAudit(flaggedId, "CLEARED")]), 200, "atomic clear decision");
+const cleared = (await (await read(admin.token, flaggedId)).json()).fields;
+assert.equal(cleared.reviewStatus.stringValue, "CLEARED");
+assert.equal(cleared.status.stringValue, "RESPONDING");
+assert.equal(cleared.assignedMemberUid.stringValue, winningMember.uid);
+await expect(await commit(admin.token, [reviewDecision(flaggedId, "CONFIRMED_FAKE"), reviewAudit(flaggedId, "CONFIRMED_FAKE")]), 403, "decision is terminal");
+const auditUri = `${api}/auditEvents/sos_review_${flaggedId}`;
+const auditRead = token => fetch(auditUri, { headers: { Authorization: `Bearer ${token}` } });
+for (const user of [owner, winningMember, colleague, inactiveAdmin]) await expect(await auditRead(user.token), 403, "private decision reason");
+await expect(await auditRead(admin.token), 200, "platform admin reads decision audit");
+await expect(await commit(admin.token, [write(`auditEvents/sos_review_${flaggedId}`, { reason: "Changed" }, [], true)]), 403, "audit is immutable");
+const fakeId = `${owner.uid}_${randomUUID()}`;
+await expect(await commit(owner.token, [create(fakeId, data)]), 200, "create second review report");
+await expect(await commit(winningMember.token, [openReview(fakeId), flagWrite(fakeId, winningMember, winningOrg, "Evidence of fabricated incident")]), 200, "flag second report");
+await expect(await commit(admin.token, [reviewDecision(fakeId, "CONFIRMED_FAKE"), reviewAudit(fakeId, "CONFIRMED_FAKE")]), 200, "confirm fake decision");
+const fake = (await (await read(admin.token, fakeId)).json()).fields;
+assert.equal(fake.reviewStatus.stringValue, "CONFIRMED_FAKE");
+assert.equal(fake.status.stringValue, "PENDING");
+console.log("SOS submission, authorization, cancellation, concurrent acceptance, response transitions, flagging and administrative review passed.");

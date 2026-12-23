@@ -30,6 +30,8 @@ Staff can create their own pending membership for a verified active organization
 
 Platform admins can suspend or restore verified organizations and approved staff memberships in the portal. Each change requires a new immutable audit event in the same batch. Suspended organizations cannot exercise organization-admin or rescue-member access. Staff suspension changes application access through the membership record; it does not disable the Firebase Authentication identity. Platform admin records remain managed by a trusted operator. Other client writes remain denied.
 
+Active platform admins can monitor all SOS requests, read flag reasons and decide reports under review. Each decision requires an immutable audit event with a reason and leaves the response assignment and status independent. Public users and responders cannot decide reviews or read the platform-only audit reasons. The web portal verifies the administrator document through a server-confirmed live listener and removes the authorized interface when active access is lost.
+
 ## Local verification
 
 From `firebase/` run with JDK 25 and the Firebase CLI

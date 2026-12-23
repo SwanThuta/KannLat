@@ -29,6 +29,7 @@ Store each request at `sosRequests/{id}` using `{anonymousUid}_{randomUUID}`. Ge
 | `reviewStatus` | `UNFLAGGED` |
 | `assignedOrganizationId`, `assignedMemberUid` | Null until acceptance |
 | `createdAt`, `updatedAt` | Server timestamps |
+| `acceptedAt`, `respondingAt`, `resolvedAt`, `cancelledAt` | Optional server timestamps added at the corresponding response transition by updated Android clients. Older clients and records may omit them. |
 
 GPS latitude and longitude are numeric and bounded to valid coordinates. Accuracy is nonnegative and capture time is a Firestore timestamp from the device. A spoken or typed location description remains separate from GPS. Unknown values are null. Audio stays on the device.
 
@@ -40,7 +41,7 @@ Version 1 reports omit `peopleBreakdown` and remain supported. Version 2 require
 - Approved, active responders in verified, active organizations can read the pending queue. Query it with `status == PENDING`. Assigned reports are readable by their assigned organization. Platform admins can read all requests.
 - Owners may change a pending request to `CANCELLED` with a server `updatedAt`.
 - Active approved responders in verified active organizations may atomically accept pending, unassigned requests. Only the assigned eligible member may advance `ACCEPTED → RESPONDING → RESOLVED`.
-- Eligible responders may add a reasoned flag to a request they can access. The first flag opens independent review while preserving the response status. Platform review decisions are reserved for Phase 6. See [rescue-mode.md](rescue-mode.md).
+- Eligible responders may add a reasoned flag to a request they can access. The first flag opens independent review while preserving the response status. Active platform admins can make a terminal `CLEARED` or `CONFIRMED_FAKE` decision only from `UNDER_REVIEW`, with a matching immutable audit event. The response status and assignment remain independent. See [rescue-mode.md](rescue-mode.md).
 
 ## Retry behavior for the Android milestone
 

@@ -31,6 +31,8 @@ Testing used the local `demo-kannlat` Firebase Auth and Firestore emulators, the
 - [ ] Test GPS capture, denial/revocation of permissions, location accuracy and reverse-geocoding on physical Android.
 - [ ] Verify installation, memory, latency and storage on representative physical devices.
 - [ ] Confirm production retention, deletion and trusted administrator provisioning decisions.
-- [ ] Complete the approved cloud rules, hosted portal and signed Android release steps in [deployment.md](deployment.md).
+- [x] Deploy cloud rules and Hosting, produce signed Android release files, and verify a fictional cloud SOS workflow using the Firebase SDK. See [deployment.md](deployment.md).
+- [x] Verify direct hosted portal reachability (confirmed by the user).
+- [ ] Verify hosted-browser sign-in and complete physical-device release installation and testing.
 
 Physical-device verification remains open. The local emulator results support continued development and release preparation; they do not establish production readiness.

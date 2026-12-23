@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:release": "tsc --noEmit && vite build --mode release --outDir ../firebase/hosting-dist --emptyOutDir",
     "preview": "vite preview"
   },
   "dependencies": {

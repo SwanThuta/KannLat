@@ -1,7 +1,16 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("com.google.gms.google-services")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+val releasePropertiesFile = rootProject.file(".release/signing.properties")
+val releaseProperties = Properties().apply {
+    if (releasePropertiesFile.isFile) {
+        releasePropertiesFile.inputStream().use { load(it) }
+    }
 }
 
 android {
@@ -24,11 +33,24 @@ android {
         compose = true
         buildConfig = true
     }
+    signingConfigs {
+        if (releasePropertiesFile.isFile) {
+            create("release") {
+                storeFile = rootProject.file(releaseProperties.getProperty("storeFile"))
+                storePassword = releaseProperties.getProperty("storePassword")
+                keyAlias = releaseProperties.getProperty("keyAlias")
+                keyPassword = releaseProperties.getProperty("keyPassword")
+            }
+        }
+    }
     buildTypes {
         debug {
             if (providers.gradleProperty("kannlatEmulators").orNull == "true") {
                 buildConfigField("boolean", "USE_FIREBASE_EMULATORS", "true")
             }
+        }
+        release {
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     if (providers.gradleProperty("kannlatEmulators").orNull == "true") {
@@ -43,6 +65,7 @@ dependencies {
     implementation("com.google.firebase:firebase-firestore")
     implementation(platform("androidx.compose:compose-bom:2025.10.01"))
     implementation("androidx.activity:activity-compose:1.11.0")
+    implementation("androidx.fragment:fragment:1.7.1")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.work:work-runtime-ktx:2.10.4")

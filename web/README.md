@@ -9,9 +9,11 @@ This React and TypeScript portal supports platform-admin sign-in, organization a
 3. From `firebase/` start the emulators with `firebase emulators:start --project demo-kannlat`.
 4. Back in `web/` run `npm run dev`.
 
-Development uses the local emulators by default. To connect to a real Firebase project, copy `.env.example` to `.env.local`, enter the Web SDK configuration from Firebase project settings, and set `VITE_USE_EMULATORS=false`. The local rules enforce role-based access and have not been deployed to the cloud project.
+Development uses the local emulators by default. To connect to a real Firebase project, copy `.env.example` to `.env.local`, enter the Web SDK configuration from Firebase project settings, and set `VITE_USE_EMULATORS=false`. The reviewed role-based rules are deployed to `kannlat-dev`.
 
 Run `npm run build` for TypeScript checks and the production bundle. Never put service account credentials in web environment files.
+
+For Hosting, run `npm run build:release`. Release mode requires the registered `kannlat-dev` configuration, always connects to the cloud and writes to `../firebase/hosting-dist/`. Deploy and verify it using the commands in [the deployment record](../docs/deployment.md).
 
 ## SOS workflows
 

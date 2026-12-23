@@ -26,6 +26,6 @@ The Android client configuration belongs at `android/app/google-services.json`. 
 
 ## Security
 
-The checked-in Firestore rules deny all client access during Phase 1. Role-based rules and tests are planned for Phase 2. Do not deploy permissive test rules to the cloud project. Do not deploy until the team has reviewed the intended project and rules.
+The checked-in Firestore rules enforce role-based access and are deployed to `kannlat-dev`. The four local emulator suites cover authorization and SOS workflows. See [the deployment record](../docs/deployment.md) for release preparation, exact deployment targets and rollback.
 
 The initial platform admin must be provisioned through a trusted operator process. Client apps cannot grant admin roles.

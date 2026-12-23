@@ -2,7 +2,8 @@ import { initializeApp } from "firebase/app";
 import { connectAuthEmulator, getAuth } from "firebase/auth";
 import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
 
-export const usingEmulators = import.meta.env.VITE_USE_EMULATORS !== "false";
+export const usingEmulators = import.meta.env.MODE !== "release" &&
+  import.meta.env.VITE_USE_EMULATORS !== "false";
 
 const config = usingEmulators
   ? {

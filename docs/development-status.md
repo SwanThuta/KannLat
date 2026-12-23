@@ -64,7 +64,7 @@ The bundled validation report describes desktop parity and Kotlin compilation ch
 | 5 | Android rescue mode, organization management and atomic acceptance | Implementation complete. Integrated device verification deferred to Phase 7 by the user. |
 | 6 | React platform admin portal and suspicious-report review | Implemented locally. Portal integration and device verification remain in Phase 7. |
 | 7 | Emulator, security, concurrency, offline and device tests | Local automated and Android/React emulator integration checks passed. Physical-device testing deferred by the user. |
-| 8 | Firebase and web deployment, Android release and production verification | Planned. See [deployment plan](deployment.md). |
+| 8 | Firebase and web deployment, Android release and production verification | Firestore and Hosting deployed, signed APK/AAB built, cloud SDK workflows verified. Portal reachability confirmed by the user. Hosted-browser sign-in and physical-phone checks remain open. See [deployment record](deployment.md). |
 
 ## Phase 3 public interface
 
@@ -165,11 +165,19 @@ See [final testing and release checklist](final-testing.md) for milestone result
 - A fictional Android report queued offline, survived a process restart, and reached the demo Firestore database exactly once after reconnection. An approved staff member accepted it, started responding, flagged it, and resolved it. The React portal displayed the assignment, transition timestamps and flag, and recorded a reasoned clear decision and audit event. Public history showed the report as resolved after returning from rescue mode.
 - English and Burmese portal labels rendered in the browser, and Android language switching worked in the emulator. Physical-device speech, GPS and permission testing remains pending by user direction.
 
+## Phase 8 deployment
+
+- Deployed Firestore rules, indexes and the React portal to the existing `kannlat-dev` Firebase project. The management API confirmed the active rules source matches the repository, the live Hosting version is finalized, and the database is in `asia-southeast3` with billing disabled.
+- Provisioned one platform administrator, one named anonymous citizen, one organization administrator and one rescue member for controlled demonstration. The organization and both staff memberships are active. Passwords are stored in an ignored local release file.
+- Real cloud Firebase SDK sign-ins and role checks passed. A fictional SOS completed a transactional acceptance, response, private flag, human review with audit and resolution. The public user received the resolved server state. Unauthorized role and flag reads were denied.
+- Built and verified the signed Android 1.0 APK and AAB, including the full offline model assets. Android release lint passed after updating the transitive Fragment version; five Android unit tests passed. Both archives have emulator mode disabled.
+- Saved the prior Firestore rules source and documented recovery in [deployment.md](deployment.md). Initial HTTPS connections failed despite the finalized live release. The user subsequently confirmed portal reachability. Hosted-browser sign-in, physical-phone installation and testing, broader distribution and retention decisions remain outstanding.
+
 ## Known limitations
 
-- The final citizen and rescue UI and integrated staff workflow need device verification. Cloud deployment remains unverified.
+- The final citizen and rescue UI and integrated staff workflow need physical-device verification. Hosting is deployed and the user has confirmed portal reachability. Hosted-browser sign-in remains unverified.
 - Model assets total roughly 450 MiB before packaging. Memory use, first-use storage, latency and transcription under noise still need broader physical-device validation.
 - Anonymous accounts may be lost when app data is cleared. Session handling between public and rescue modes needs design and testing.
-- Trusted administrator provisioning and retention policy remain to be decided.
+- Trusted demo administrator provisioning is documented. Production retention policy remains to be decided.
 
 Update this file after each phase with tests run, results and remaining issues.
